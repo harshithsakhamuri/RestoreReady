@@ -70,7 +70,11 @@ test('offers the sample actions only for the sample', async () => {
 
 test('shows why an action failed and asks again before repeating it', async () => {
   const calls = fakeServer({
-    'GET /api/databases/d1': details(),
+    // Slow, so that the moment in which the page reloads and its buttons are off is always there.
+    'GET /api/databases/d1': async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return reply(200, details());
+    },
     'DELETE /api/sample/orders': () => errorReply(409, 'DATABASE_BUSY', 'Another operation is running.'),
   });
   show();
@@ -78,6 +82,8 @@ test('shows why an action failed and asks again before repeating it', async () =
   fireEvent.click(button('Delete all orders'));
   expect(await screen.findByText('Another operation is running.')).toBeTruthy();
   expect(screen.queryByText(/Deleted/)).toBeNull();
+  expect(button('Try again').disabled).toBe(true);
+  await vi.waitFor(() => expect(button('Try again').disabled).toBe(false));
   fireEvent.click(button('Try again'));
   expect(screen.getByRole('dialog')).toBeTruthy();
   expect(calls.filter((call) => call.route.startsWith('DELETE'))).toHaveLength(1);
