@@ -42,7 +42,8 @@ export function getDbState() {
   return { ...state };
 }
 
-export async function connect() {
+// beforeReady runs once connected, while the API still answers "not ready".
+export async function connect({ beforeReady = async () => {} } = {}) {
   let uri = mongoUri();
   setNotReady(uri ? CONNECTING : STARTING_LOCAL);
   if (!uri) {
@@ -55,10 +56,17 @@ export async function connect() {
   }
   try {
     await mongoose.connect(uri, { dbName: APP_DB });
-    setReady();
   } catch {
-    fail(local ? LOCAL_UNREACHABLE : UNREACHABLE);
+    return fail(local ? LOCAL_UNREACHABLE : UNREACHABLE);
   }
+  try {
+    await beforeReady();
+  } catch (error) {
+    console.error('The work before the start failed:', error.name);
+  }
+  // The connection can be lost during that work.
+  if (mongoose.connection.readyState === mongoose.ConnectionStates.connected) setReady();
+  else setNotReady(LOST);
 }
 
 export async function disconnect() {

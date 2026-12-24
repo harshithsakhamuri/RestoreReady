@@ -55,3 +55,16 @@ test('the state follows the connection', async () => {
   mongoose.connection.emit('reconnected');
   assert.deepEqual(getDbState(), { ready: true, message: null });
 });
+
+test('work before the app is ready happens after connecting, and while still not ready', async () => {
+  await disconnect();
+  process.env.MONGODB_URI = testDb.uri;
+  let seen;
+  await connect({
+    beforeReady: async () => {
+      seen = { connected: mongoose.connection.readyState === 1, ready: getDbState().ready };
+    },
+  });
+  assert.deepEqual(seen, { connected: true, ready: false });
+  assert.equal(getDbState().ready, true);
+});
