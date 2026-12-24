@@ -1,46 +1,56 @@
-import { useCallback, useEffect, useState } from 'react';
-import { getHealth } from './api.js';
+import { useEffect, useRef } from 'react';
+import { Link, Route, Routes, useLocation, useParams } from 'react-router';
+import Dashboard from './pages/Dashboard.jsx';
+import DatabasePage from './pages/DatabasePage.jsx';
+import ReportPage from './pages/ReportPage.jsx';
+import { useTitle } from './useTitle.js';
 
-const TITLES = {
-  connected: 'Connected',
-  unavailable: 'Database not ready',
-  unreachable: 'Server unreachable',
-};
+// A new key for each ID, so nothing of one record is shown on the page of another.
+function ById({ page: Page }) {
+  const { id } = useParams();
+  return <Page key={id} />;
+}
 
-export default function App() {
-  const [health, setHealth] = useState({ status: 'loading' });
+function NotFound() {
+  useTitle('Page not found');
+  return (
+    <>
+      <h1>There is no page at this address</h1>
+      <Link to="/">All databases</Link>
+    </>
+  );
+}
 
-  const check = useCallback(async () => {
-    setHealth({ status: 'loading' });
-    setHealth(await getHealth());
-  }, []);
+// After following a link, the keyboard and screen readers start at the new page.
+function useFocusOnNavigation() {
+  const ref = useRef(null);
+  const { pathname } = useLocation();
+  const shown = useRef(pathname);
 
   useEffect(() => {
-    check();
-  }, [check]);
+    if (shown.current === pathname) return;
+    shown.current = pathname;
+    ref.current.focus();
+  }, [pathname]);
 
-  const { status, message } = health;
+  return ref;
+}
 
+export default function App() {
+  const main = useFocusOnNavigation();
   return (
-    <main>
-      <h1>RestoreReady</h1>
-      <p className="lead">Proves a MongoDB backup works by restoring it.</p>
-
-      {status === 'loading' ? (
-        <p role="status">Checking the server…</p>
-      ) : (
-        <section className={`panel ${status}`} role={status === 'connected' ? 'status' : 'alert'}>
-          <h2>{TITLES[status]}</h2>
-          {status === 'connected' && <p>The server can reach MongoDB.</p>}
-          {status === 'unavailable' && <p>{message}</p>}
-          {status === 'unreachable' && (
-            <p>Start the app with npm run dev and look for errors in the terminal.</p>
-          )}
-          <button type="button" onClick={check}>
-            Check again
-          </button>
-        </section>
-      )}
-    </main>
+    <>
+      <header>
+        <Link to="/">RestoreReady</Link>
+      </header>
+      <main ref={main} tabIndex={-1}>
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/databases/:id" element={<ById page={DatabasePage} />} />
+          <Route path="/reports/:id" element={<ById page={ReportPage} />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </main>
+    </>
   );
 }
