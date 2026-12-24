@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { assertWritable } from '../safety/guard.js';
+import { assertWritableDb } from '../safety/guard.js';
 import { dataFile, readLines } from './backupFiles.js';
 import { isUserCollection } from './collections.js';
 import { decodeLine } from './fingerprint.js';
@@ -55,7 +55,7 @@ async function insertBatch(collection, documents) {
 
 // Restores everything that can be read. A damaged file never throws, a failing MongoDB does.
 export async function restoreDocuments({ db, backupId }) {
-  assertWritable(db.databaseName);
+  await assertWritableDb(db);
   const start = performance.now();
   const indexes = new Map();
   const usable = new Map(); // collection name -> could it be created

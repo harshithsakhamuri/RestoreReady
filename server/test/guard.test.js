@@ -5,6 +5,7 @@ import {
   SAMPLE_DB,
   SAMPLE_MARKER,
   assertWritable,
+  assertWritableDb,
   claimSampleDb,
   dropTempDb,
   getSampleDb,
@@ -174,4 +175,27 @@ test('claims at the same moment all succeed', async () => {
   const claims = await Promise.all(Array.from({ length: 5 }, () => claimSampleDb(client)));
   assert.equal(claims.length, 5);
   await getSampleDb(client);
+});
+
+test('assertWritableDb needs a temporary database, or the sample with our marker', async () => {
+  const sample = client.db(SAMPLE_DB);
+  await assertWritableDb(getTempDb(client, HEX));
+  await assert.rejects(assertWritableDb(client.db('shop')), { code: 'DATABASE_NOT_WRITABLE' });
+  await assert.rejects(assertWritableDb(sample), { code: 'SAMPLE_MISSING' });
+  await sample.createCollection('orders');
+  await assert.rejects(assertWritableDb(sample), { code: 'SAMPLE_NOT_OURS' });
+  await sample.createCollection(SAMPLE_MARKER);
+  await assertWritableDb(sample);
+});
+
+test('a claim gives up if another program used the name at the same moment', async (t) => {
+  const { createCollection } = mongoose.mongo.Db.prototype;
+  t.mock.method(mongoose.mongo.Db.prototype, 'createCollection', async function create(...args) {
+    await this.collection('orders').insertOne({ _id: 1 });
+    return createCollection.apply(this, args);
+  });
+  await assert.rejects(claimSampleDb(client), { status: 409, code: 'SAMPLE_NOT_OURS' });
+  const db = client.db(SAMPLE_DB);
+  assert.deepEqual((await db.listCollections().toArray()).map((c) => c.name), ['orders']);
+  assert.equal(await db.collection('orders').countDocuments(), 1);
 });

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { assertWritable } from '../safety/guard.js';
+import { assertWritableDb } from '../safety/guard.js';
 import { listCollections } from './collections.js';
 import { decodeLine, encodeLine } from './fingerprint.js';
 
@@ -36,7 +36,7 @@ const failureMessage = ({ code, codeName }) =>
     : `MongoDB could not build this index (${codeName ?? code}).`;
 
 export async function buildIndexes(db, indexes) {
-  assertWritable(db.databaseName);
+  await assertWritableDb(db);
   const failures = [];
   const start = performance.now();
   for (const [collection, list] of indexes) {

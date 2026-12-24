@@ -15,7 +15,7 @@ import {
 import { createBackup, fingerprintDatabase } from '../src/services/backupService.js';
 import { buildIndexes, compareIndexes, readAllIndexes } from '../src/services/indexService.js';
 import { restoreDocuments } from '../src/services/restoreService.js';
-import { dropTempDb, getTempDb } from '../src/safety/guard.js';
+import { SAMPLE_DB, dropTempDb, getTempDb } from '../src/safety/guard.js';
 import { startTestDb } from './helpers.js';
 
 const {
@@ -318,4 +318,23 @@ test('the source is the same after a backup and a restore', async () => {
   await buildIndexes(target, restored.indexes);
   assert.deepEqual(await fingerprintDatabase(source), documents);
   assert.deepEqual(await readAllIndexes(source), indexes);
+});
+
+test('a sample shop that is not ours cannot be written to', async () => {
+  await fillOrders(3);
+  const backup = await backUp();
+  const sample = client.db(SAMPLE_DB);
+  await sample.dropDatabase();
+  try {
+    await sample.collection('orders').insertOne({ _id: 'theirs' });
+    const documents = await fingerprintDatabase(sample);
+    const refused = { status: 409, code: 'SAMPLE_NOT_OURS' };
+    await assert.rejects(restoreDocuments({ db: sample, backupId: backup._id }), refused);
+    const indexes = new Map([['orders', [{ key: { a: 1 }, name: 'a' }]]]);
+    await assert.rejects(buildIndexes(sample, indexes), refused);
+    assert.deepEqual(await fingerprintDatabase(sample), documents);
+    assert.equal((await readAllIndexes(sample)).get('orders').length, 1);
+  } finally {
+    await sample.dropDatabase();
+  }
 });

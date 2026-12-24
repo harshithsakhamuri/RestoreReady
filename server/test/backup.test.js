@@ -20,7 +20,7 @@ import {
 } from '../src/services/backupFiles.js';
 import { createBackup, fingerprintDatabase } from '../src/services/backupService.js';
 import { listCollections } from '../src/services/collections.js';
-import { SAMPLE_MARKER } from '../src/safety/guard.js';
+import { SAMPLE_DB, SAMPLE_MARKER } from '../src/safety/guard.js';
 import { startTestDb } from './helpers.js';
 
 const SOURCE = 'rr_backup_test';
@@ -54,7 +54,6 @@ after(async () => {
 test('a backup reports what it saved and its files verify', async () => {
   await source.collection('orders').insertMany([{ _id: 2 }, { _id: 1, text: 'a\u2028b\nc\rd' }]);
   await source.createCollection('empty');
-  await source.createCollection(SAMPLE_MARKER);
   const backupId = newId();
   const result = await backUp({ backupId });
 
@@ -98,6 +97,34 @@ test('special collections are skipped with a reason', async () => {
   assert.match(reasons.a_collated, /collation/);
   assert.match(reasons.a_clustered, /clusteredIndex/);
   assert.equal((await backUp()).skipped.length, 6);
+});
+
+test('stored functions and a foreign marker collection are skipped, not silently left out', async () => {
+  await source.collection('orders').insertOne({ _id: 1 });
+  await source.collection('system.js').insertOne({ _id: 'double', value: 'x' });
+  await source.collection(SAMPLE_MARKER).insertOne({ _id: 1 });
+  const { collections, skipped } = await backUp();
+  assert.deepEqual(collections.map((c) => c.name), ['orders']);
+  const reasons = Object.fromEntries(skipped.map((s) => [s.name, s.reason]));
+  assert.deepEqual(Object.keys(reasons).sort(), [SAMPLE_MARKER, 'system.js']);
+  assert.match(reasons['system.js'], /functions/);
+  assert.match(reasons[SAMPLE_MARKER], /name/);
+});
+
+test('our marker in the sample and internal collections are left out silently', async () => {
+  const sample = client.db(SAMPLE_DB);
+  await sample.dropDatabase();
+  try {
+    await sample.createCollection(SAMPLE_MARKER);
+    assert.deepEqual(await listCollections(sample), { included: [], skipped: [] });
+  } finally {
+    await sample.dropDatabase();
+  }
+  // These two make system.views and system.buckets.a_series.
+  await source.createCollection('a_view', { viewOn: 'plain', pipeline: [] });
+  await source.createCollection('a_series', { timeseries: { timeField: 'at' } });
+  const { skipped } = await listCollections(source);
+  assert.deepEqual(skipped.map((s) => s.name).sort(), ['a_series', 'a_view']);
 });
 
 // JavaScript puts number-like names first, so this index would come back as { 1, b }.

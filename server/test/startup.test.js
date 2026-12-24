@@ -109,9 +109,12 @@ test('a running backup is interrupted and its folder is removed', async () => {
 });
 
 test('a folder that could not be removed last time is removed now', async () => {
-  const backup = await newBackup('interrupted');
-  await cleanUpAfterRestart(client);
-  assert.equal(existsSync(backupFolder(backup._id)), false);
+  for (const status of ['interrupted', 'failed']) {
+    const backup = await newBackup(status);
+    await cleanUpAfterRestart(client);
+    assert.equal(existsSync(backupFolder(backup._id)), false, status);
+    assert.equal((await Backup.findById(backup._id)).status, status);
+  }
 });
 
 test('one failure does not stop the rest, and its details are not printed', async (t) => {

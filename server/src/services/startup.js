@@ -30,9 +30,10 @@ async function dropLeftovers(client) {
   }
 }
 
-// Includes backups interrupted earlier, because removing their folder can have failed.
+// Includes backups that stopped earlier, because removing their folder can have failed.
 async function removePartialBackups() {
-  for (const { _id } of await Backup.find({ status: 'interrupted' }, '_id').lean()) {
+  const stopped = await Backup.find({ status: { $in: ['interrupted', 'failed'] } }, '_id').lean();
+  for (const { _id } of stopped) {
     await attempt(`remove the files of backup ${_id}`, () => removeBackupFolder(_id));
   }
 }

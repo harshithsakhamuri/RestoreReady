@@ -9,6 +9,20 @@ export class AppError extends Error {
 export const databaseUnavailable = (message) =>
   new AppError(503, 'DATABASE_UNAVAILABLE', message);
 
+// For the terminal: what failed and where, without the message, which can hold document values.
+export function describeError(error) {
+  const { name = 'Unknown error', codeName, code, message = '', stack = '' } = error ?? {};
+  const kind = codeName ?? code;
+  const text = String(stack);
+  // The stack starts with the message, which can have several lines.
+  const start = text.indexOf(message);
+  const frames = text
+    .slice(start === -1 ? 0 : start + message.length)
+    .split('\n')
+    .filter((line) => line.startsWith('    at '));
+  return [kind === undefined ? name : `${name} (${kind})`, ...frames].join('\n');
+}
+
 function toAppError(error) {
   if (error instanceof AppError) return error;
   // These two come from Express's JSON body reader.
@@ -18,7 +32,7 @@ function toAppError(error) {
   if (error.status >= 400 && error.status < 500) {
     return new AppError(error.status, 'BAD_REQUEST', 'The server could not read this request.');
   }
-  console.error(error);
+  console.error(describeError(error));
   return new AppError(500, 'INTERNAL_ERROR', 'Something went wrong. See the server terminal.');
 }
 

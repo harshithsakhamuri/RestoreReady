@@ -311,6 +311,16 @@ test('the backup age runs from backup start to test start, and the limit itself 
   assert.match(checkOf(over, 'backup age').message, /over the limit of 24 hours/);
 });
 
+test('a backup dated after the test fails the age check', async () => {
+  await fillShop();
+  const startedAt = new Date();
+  const backup = await backUp({ startedAt: new Date(startedAt.getTime() + 1) });
+  const report = await testBackup(backup, { startedAt });
+  assert.equal(report.verdict, 'failed');
+  assert.deepEqual(failedChecks(report), ['backup age']);
+  assert.match(checkOf(report, 'backup age').message, /dated after.*clock/);
+});
+
 test('a restore over its time limit fails only that check', async () => {
   await fillShop();
   await Database.updateOne({ _id: database._id }, { maxRestoreSeconds: 0.0001 });
@@ -332,6 +342,9 @@ test('an error during the comparison gives an error report without its details',
   assert.match(report.error, /could not finish/);
   assert.doesNotMatch(report.error, /Duplicate|orders/);
   assert.equal(errors.callCount(), 1);
+  const printed = errors.calls[0].arguments.join(' ');
+  assert.match(printed, /compareService\.js/);
+  assert.doesNotMatch(printed, /Duplicate|orders/);
 });
 
 test('a failed drop does not hide the result', async (t) => {
@@ -360,6 +373,23 @@ test('a result that cannot be saved becomes an error report', async (t) => {
   assert.equal(saved.status, 'error');
   assert.equal(saved.verdict, null);
   assert.doesNotMatch(saved.error, /secret/);
+});
+
+test('an error report keeps nothing of a result that was saved without an answer', async (t) => {
+  muteErrors(t);
+  await fillShop();
+  const report = await newReport(await backUp());
+  const save = report.save.bind(report);
+  report.save = async () => {
+    await save();
+    throw new Error('the reply was lost');
+  };
+  await runTest({ client, report });
+  const saved = await Report.findById(report._id).lean();
+  const { status, verdict, headline, restoreSeconds, checks, collections } = saved;
+  assert.deepEqual({ status, verdict, headline, restoreSeconds, checks, collections }, {
+    status: 'error', verdict: null, headline: null, restoreSeconds: null, checks: [], collections: [],
+  });
 });
 
 test('startTest returns a running report and finishes in the background', async () => {

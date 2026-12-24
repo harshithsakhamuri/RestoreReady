@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import mongoose from 'mongoose';
 import { startTestDb } from './helpers.js';
 
 test('refuses a test server that is also the development server', async () => {
@@ -25,4 +26,14 @@ test('refuses a test server that is also the development server', async () => {
       else process.env[name] = value;
     }
   }
+});
+
+// The database is only pretended: a real one, left by a stopped run, would block every later run.
+test('refuses a server that holds the app database', async (t) => {
+  t.mock.method(mongoose.mongo.Db.prototype, 'command', async () => ({
+    databases: [{ name: 'admin' }, { name: 'restoreready' }],
+  }));
+  const close = t.mock.method(mongoose.mongo.MongoClient.prototype, 'close');
+  await assert.rejects(startTestDb(), /restoreready.*development server.*TEST_MONGODB_URI/s);
+  assert.equal(close.mock.callCount(), 1);
 });

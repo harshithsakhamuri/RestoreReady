@@ -17,8 +17,13 @@ const LOST =
   'The connection to MongoDB was lost. Check that MongoDB is running (MONGODB_URI in .env). ' +
   'The app reconnects by itself.';
 
+// A secondary can be behind, so it must never be backed up or compared. This wins over the URI.
+// The text 'primary' would be refused together with maxStalenessSeconds in the URI.
+const PRIMARY = new mongoose.mongo.ReadPreference('primary');
+
 let state = { ready: false, message: CONNECTING };
 let local = null;
+let isPreparing = false;
 
 const setReady = () => {
   state = { ready: true, message: null };
@@ -36,7 +41,9 @@ function fail(message) {
 mongoose.connection.on('disconnected', () => {
   if (state.ready) setNotReady(LOST);
 });
-mongoose.connection.on('reconnected', setReady);
+mongoose.connection.on('reconnected', () => {
+  if (!isPreparing) setReady();
+});
 
 export function getDbState() {
   return { ...state };
@@ -55,15 +62,17 @@ export async function connect({ beforeReady = async () => {} } = {}) {
     uri = local.uri;
   }
   try {
-    await mongoose.connect(uri, { dbName: APP_DB });
+    await mongoose.connect(uri, { dbName: APP_DB, readPreference: PRIMARY });
   } catch {
     return fail(local ? LOCAL_UNREACHABLE : UNREACHABLE);
   }
+  isPreparing = true;
   try {
     await beforeReady();
   } catch (error) {
     console.error('The work before the start failed:', error.name);
   }
+  isPreparing = false;
   // The connection can be lost during that work.
   if (mongoose.connection.readyState === mongoose.ConnectionStates.connected) setReady();
   else setNotReady(LOST);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import { AppError, errorHandler } from '../src/errors.js';
+import { AppError, describeError, errorHandler } from '../src/errors.js';
 
 const ready = () => ({ ready: true, message: null });
 const notReady = () => ({ ready: false, message: 'Set MONGODB_URI in .env, then restart.' });
@@ -62,6 +62,46 @@ test('the app origins are allowed', async () => {
   }
 });
 
+// A website can point its own name at 127.0.0.1. The browser then sends no foreign Origin.
+test('a request for another host name is refused', async () => {
+  const app = createApp({ getDbState: ready });
+  for (const host of ['evil.example', 'evil.example:4000', 'localhost.evil.example', '127.0.0.1.evil.example']) {
+    const res = await request(app).get('/api/health').set('Host', host);
+    assert.equal(res.status, 403, host);
+    assert.equal(res.body.error.code, 'FORBIDDEN_HOST');
+    assert.match(res.body.error.message, /localhost/);
+  }
+  // Only a trusted proxy may name another host, and there is none.
+  const forwarded = await request(app)
+    .get('/api/health').set('Host', 'evil.example').set('X-Forwarded-Host', 'localhost');
+  assert.equal(forwarded.status, 403);
+});
+
+test('this computer is allowed as host, with any port', async () => {
+  const app = createApp({ getDbState: ready });
+  for (const host of ['localhost', 'LOCALHOST:5173', '127.0.0.1', '127.0.0.1:4000']) {
+    assert.equal((await request(app).get('/api/health').set('Host', host)).status, 200, host);
+  }
+});
+
+test('a described error keeps its name, code and place, but not its message', () => {
+  const error = new Error('secret\n    at secret place');
+  error.codeName = 'DuplicateKey';
+  error.code = 11000;
+  const text = describeError(error);
+  assert.match(text, /^Error \(DuplicateKey\)\n    at .*app\.test\.js/);
+  assert.doesNotMatch(text, /secret/);
+
+  assert.match(describeError(Object.assign(new TypeError('x'), { code: 'ENOENT' })), /^TypeError \(ENOENT\)/);
+  // The text changed after the error was made, so the stack holds the old one.
+  const renamed = new Error('secret\nsecond secret');
+  renamed.message = 'new';
+  assert.doesNotMatch(describeError(renamed), /secret/);
+  for (const value of ['secret', null, undefined, { message: 'secret' }]) {
+    assert.doesNotMatch(describeError(value), /secret/);
+  }
+});
+
 test('errors use one format and unknown ones hide their details', async () => {
   const app = express();
   app.get('/known', () => {
@@ -90,4 +130,6 @@ test('errors use one format and unknown ones hide their details', async () => {
     console.error = original;
   }
   assert.equal(logged.length, 1);
+  assert.match(logged[0].join(' '), /app\.test\.js/);
+  assert.doesNotMatch(logged[0].join(' '), /secret/);
 });

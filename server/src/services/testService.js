@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { AppError } from '../errors.js';
+import { AppError, describeError } from '../errors.js';
 import { Backup } from '../models/Backup.js';
 import { Database } from '../models/Database.js';
 import { Report } from '../models/Report.js';
@@ -118,6 +118,14 @@ const limitText = (passed, limit, unit) =>
 
 function checkAge(report, backup, { maxBackupAgeHours }) {
   const hours = (report.startedAt - backup.startedAt) / HOUR;
+  if (hours < 0) {
+    return check(
+      'backup age',
+      false,
+      'The backup is dated after the start of this test, so its age is unknown. ' +
+        "Check this computer's clock, then make a new backup.",
+    );
+  }
   const passed = hours <= maxBackupAgeHours;
   const limit = limitText(passed, maxBackupAgeHours, 'hour');
   return check('backup age', passed, `The backup was ${duration(hours, 'hour', 1)} old, ${limit}`);
@@ -164,14 +172,17 @@ async function restoreAndCompare(client, report) {
   }
 }
 
+// A save can succeed although its answer is lost, so an error also clears what was saved.
+const NO_RESULT = { verdict: null, headline: null, restoreSeconds: null, checks: [], collections: [] };
+
 // Other errors can contain document values, so only our own messages are saved.
 function errorResult(error) {
-  if (!(error instanceof AppError)) console.error(error);
+  if (!(error instanceof AppError)) console.error(describeError(error));
   const message =
     error instanceof AppError
       ? error.message
       : 'The test could not finish because of an unexpected problem. See the server terminal, then try again.';
-  return { status: 'error', error: message, finishedAt: new Date() };
+  return { ...NO_RESULT, status: 'error', error: message, finishedAt: new Date() };
 }
 
 export async function runTest({ client, report }) {

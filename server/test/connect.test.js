@@ -1,6 +1,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
+import { APP_DB } from '../src/config.js';
 import { connect, disconnect, getDbState } from '../src/db/connect.js';
 import { startTestDb } from './helpers.js';
 
@@ -67,4 +68,38 @@ test('work before the app is ready happens after connecting, and while still not
   });
   assert.deepEqual(seen, { connected: true, ready: false });
   assert.equal(getDbState().ready, true);
+});
+
+test('a reconnection during that work does not make the app ready too early', async () => {
+  await disconnect();
+  let readyDuringWork;
+  await connect({
+    beforeReady: async () => {
+      mongoose.connection.emit('disconnected');
+      mongoose.connection.emit('reconnected');
+      readyDuringWork = getDbState().ready;
+    },
+  });
+  assert.equal(readyDuringWork, false);
+  assert.equal(getDbState().ready, true);
+});
+
+test('reads always go to the primary, even if the address asks for a secondary', async () => {
+  await disconnect();
+  const uri = new URL(testDb.uri);
+  uri.pathname = '/';
+  uri.search = '?readPreference=secondary&readPreferenceTags=dc:east&maxStalenessSeconds=120';
+  process.env.MONGODB_URI = uri.href;
+  await connect();
+  assert.equal(getDbState().ready, true);
+  const db = mongoose.connection.getClient().db('any');
+  assert.deepEqual(await db.collection('orders').find().toArray(), []);
+  for (const source of [db, db.collection('orders'), mongoose.connection.db]) {
+    assert.equal(source.readPreference.mode, 'primary');
+  }
+});
+
+test('connecting does not create the app database, which would block the next test run', async () => {
+  const { databases } = await testDb.client.db('admin').command({ listDatabases: 1, nameOnly: true });
+  assert.equal(databases.some((d) => d.name === APP_DB), false);
 });

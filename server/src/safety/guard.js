@@ -46,32 +46,44 @@ export async function dropTempDb(client, name) {
 }
 
 // Views and other special collections are listed too, so they count as "not empty".
-async function readSample(client) {
-  const db = client.db(SAMPLE_DB);
+async function collectionNames(db) {
   const collections = await db.listCollections({}, { nameOnly: true }).toArray();
-  return {
-    db,
-    isEmpty: collections.length === 0,
-    isOurs: collections.some((c) => c.name === SAMPLE_MARKER),
-  };
+  return collections.map(({ name }) => name);
 }
 
+// Callers hold the lock on SAMPLE_DB, so only another program can write between these steps.
 export async function claimSampleDb(client) {
-  const { db, isEmpty, isOurs } = await readSample(client);
-  if (isOurs) return db;
-  if (!isEmpty) throw sampleNotOurs();
+  const db = client.db(SAMPLE_DB);
+  const names = await collectionNames(db);
+  if (names.includes(SAMPLE_MARKER)) return db;
+  if (names.length > 0) throw sampleNotOurs();
   try {
     await db.createCollection(SAMPLE_MARKER);
   } catch (error) {
     // Another claim created the marker first, so the database is still ours.
     if (error.codeName !== 'NamespaceExists') throw error;
+    return db;
+  }
+  // Another program used the name since the first look, so take back only our marker.
+  if ((await collectionNames(db)).some((name) => name !== SAMPLE_MARKER)) {
+    await db.collection(SAMPLE_MARKER).drop();
+    throw sampleNotOurs();
   }
   return db;
 }
 
-export async function getSampleDb(client) {
-  const { db, isEmpty, isOurs } = await readSample(client);
-  if (isOurs) return db;
-  if (!isEmpty) throw sampleNotOurs();
+// Every service that writes to a database calls this first. The name is not enough for the sample.
+export async function assertWritableDb(db) {
+  assertWritable(db.databaseName);
+  if (db.databaseName !== SAMPLE_DB) return;
+  const names = await collectionNames(db);
+  if (names.includes(SAMPLE_MARKER)) return;
+  if (names.length > 0) throw sampleNotOurs();
   throw new AppError(404, 'SAMPLE_MISSING', 'There is no sample shop yet. Create it first.');
+}
+
+export async function getSampleDb(client) {
+  const db = client.db(SAMPLE_DB);
+  await assertWritableDb(db);
+  return db;
 }

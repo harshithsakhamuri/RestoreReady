@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
+import { APP_DB } from '../src/config.js';
 
 // "host:port" for each server in a connection string, with the spellings of this computer unified.
 function servers(uri) {
@@ -10,6 +11,17 @@ function servers(uri) {
     const full = /:\d+$/.test(host) ? host : `${host}:27017`;
     return full.replace(/^(localhost|\[::1\])(?=:)/, '127.0.0.1');
   });
+}
+
+// Two addresses can lead to the same server, but only the app itself creates this database.
+async function refuseDevelopmentServer(client) {
+  const { databases } = await client.db('admin').command({ listDatabases: 1, nameOnly: true });
+  if (!databases.some(({ name }) => name === APP_DB)) return;
+  throw new Error(
+    `The test server has a database named ${APP_DB}, so it looks like the development server. ` +
+      'Set TEST_MONGODB_URI to a MongoDB used only for tests. If this is really a test server, ' +
+      'remove that database, then try again.',
+  );
 }
 
 export async function startTestDb() {
@@ -30,11 +42,17 @@ export async function startTestDb() {
   }
   const uri = testUri || memory.getUri();
   const client = new mongoose.mongo.MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
-  await client.connect();
 
   async function stop() {
     await client.close();
     await memory?.stop();
+  }
+  try {
+    await client.connect();
+    await refuseDevelopmentServer(client);
+  } catch (error) {
+    await stop();
+    throw error;
   }
   return { client, uri, stop };
 }
