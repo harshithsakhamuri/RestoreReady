@@ -140,3 +140,11 @@ test('one failure does not stop the rest, and its details are not printed', asyn
   await cleanUpAfterRestart(client);
   assert.deepEqual(await Promise.all(reports.map((r) => isFilled(tempNameFor(r._id)))), [false, false]);
 });
+
+test('an interrupted recovery says the sample shop may be incomplete', async () => {
+  const report = await newReport({ kind: 'recovery' });
+  await cleanUpAfterRestart(client);
+  const saved = await Report.findById(report._id);
+  assert.equal(saved.status, 'interrupted');
+  assert.match(saved.error, /sample shop may be incomplete/);
+});

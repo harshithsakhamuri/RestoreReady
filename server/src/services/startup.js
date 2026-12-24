@@ -40,6 +40,12 @@ async function removePartialBackups() {
 
 // Only for a start, before any new job: it treats every running job as cut short.
 export async function cleanUpAfterRestart(client) {
+  // Recoveries first: this one changes live data, so it needs its own message.
+  await attempt('mark interrupted recoveries', () =>
+    Report.updateMany({ status: 'running', kind: 'recovery' }, {
+      ...interrupted(),
+      error: 'The app was closed during Recover. The sample shop may be incomplete. Run Recover again.',
+    }));
   await attempt('mark interrupted reports', () =>
     Report.updateMany({ status: 'running' }, interrupted()));
   await attempt('look for temporary databases', () => dropLeftovers(client));

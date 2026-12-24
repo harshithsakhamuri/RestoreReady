@@ -8,6 +8,7 @@ import { acquireLock } from '../safety/lock.js';
 import { readFingerprints, verifyFiles } from './backupFiles.js';
 import { fingerprintDatabase } from './backupService.js';
 import { compareFingerprints } from './compareService.js';
+import { calculateStatus } from './calculateStatus.js';
 import { buildIndexes, compareIndexes, readAllIndexes } from './indexService.js';
 import { restoreDocuments } from './restoreService.js';
 import { buildVerdict, duration, quantity } from './verdict.js';
@@ -83,7 +84,7 @@ function compareRecords(expected, restored, unreadableLines) {
   return { collections, records: check('records', passed, [counts, ...problems].join(' ')) };
 }
 
-async function checkRecords(backupId, tempDb, unreadableLines) {
+export async function checkRecords(backupId, tempDb, unreadableLines) {
   let expected;
   try {
     expected = await readFingerprints(backupId);
@@ -94,7 +95,7 @@ async function checkRecords(backupId, tempDb, unreadableLines) {
   return compareRecords(expected, await fingerprintDatabase(tempDb), unreadableLines);
 }
 
-async function checkIndexes(backup, tempDb, indexes, failures) {
+export async function checkIndexes(backup, tempDb, indexes, failures) {
   const problems = new Set(
     failures.map(({ collection, name, message }) => `${collection}: index "${name}". ${message}`),
   );
@@ -223,4 +224,39 @@ export async function startTest({ client, backupId }) {
     .catch((error) => console.error('Could not save a test report:', error.codeName ?? error.name))
     .finally(release);
   return report;
+}
+
+// Damaged copies, tests cut short and backups with nothing to prove say nothing about a database.
+const latestResult = (databaseId, filter) =>
+  Report.findOne({
+    databaseId,
+    kind: 'test',
+    isDamagedCopy: false,
+    status: { $in: ['finished', 'error'] },
+    verdict: { $ne: 'nothing_to_prove' },
+    ...filter,
+  })
+    .sort({ startedAt: -1, _id: -1 })
+    .lean();
+
+export async function getStatusFor(database) {
+  const latest = await latestResult(database._id);
+  const lastPassed = await latestResult(database._id, { status: 'finished', verdict: 'passed' });
+  const newestBackup = await Backup.findOne({
+    databaseId: database._id,
+    status: 'complete',
+    isDamagedCopy: false,
+  })
+    .sort({ startedAt: -1 })
+    .lean();
+  return calculateStatus({
+    // An error report has no verdict of its own.
+    latestTest: latest && { verdict: latest.status === 'error' ? 'error' : latest.verdict },
+    // null, never undefined: calculateStatus counts only null as "there is none".
+    lastPassedAt: lastPassed?.startedAt ?? null,
+    newestBackupAt: newestBackup?.startedAt ?? null,
+    maxBackupAgeHours: database.maxBackupAgeHours,
+    testEveryDays: database.testEveryDays,
+    now: new Date(),
+  });
 }

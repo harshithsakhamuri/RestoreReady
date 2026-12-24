@@ -1,7 +1,11 @@
 import { mkdir } from 'node:fs/promises';
 import mongoose from 'mongoose';
 import { BACKUP_LIMITS, backupsPath } from '../config.js';
-import { AppError } from '../errors.js';
+import { AppError, describeError } from '../errors.js';
+import { Backup } from '../models/Backup.js';
+import { Database } from '../models/Database.js';
+import { latestTestOf } from '../models/Report.js';
+import { acquireLock } from '../safety/lock.js';
 import {
   backupFolder,
   checksumsOf,
@@ -14,6 +18,7 @@ import {
 import { listCollections } from './collections.js';
 import { encodeLine, fingerprint, idOf, readDocument } from './fingerprint.js';
 import { readIndexes } from './indexService.js';
+import { canRecover } from './verdict.js';
 
 const { EJSON } = mongoose.mongo.BSON;
 
@@ -110,4 +115,71 @@ export async function createBackup({ client, databaseName, backupId, limits = {}
     }
     throw error;
   }
+}
+
+const KEPT_BACKUPS = 5;
+
+// Keeps the newest 5 real backups, and the newest one that can be recovered if it is older.
+// The caller holds the database's lock. Damaged copies are left alone.
+export async function pruneBackups(databaseId) {
+  const backups = await Backup.find({ databaseId, status: 'complete', isDamagedCopy: false })
+    .sort({ startedAt: -1, _id: -1 });
+  const keep = new Set(backups.slice(0, KEPT_BACKUPS));
+  for (const backup of backups) {
+    if (!canRecover(await latestTestOf(backup._id)).allowed) continue;
+    keep.add(backup);
+    break;
+  }
+  for (const backup of backups.filter((candidate) => !keep.has(candidate))) {
+    // Files first: a record without files is noticed by a test, files without a record are not.
+    await removeBackupFolder(backup._id);
+    await backup.deleteOne();
+  }
+}
+
+// Other errors can contain document values, so only our own messages are saved.
+function failureOf(error) {
+  if (!(error instanceof AppError)) console.error(describeError(error));
+  const message =
+    error instanceof AppError
+      ? error.message
+      : 'The backup could not finish because of an unexpected problem. See the server terminal, then try again.';
+  return { status: 'failed', error: message, finishedAt: new Date() };
+}
+
+async function runBackup({ client, databaseName, backup }) {
+  try {
+    const measured = await createBackup({ client, databaseName, backupId: backup.id });
+    await backup.set({ ...measured, status: 'complete', finishedAt: new Date() }).save();
+  } catch (error) {
+    await Backup.updateOne({ _id: backup._id }, failureOf(error));
+    await removeBackupFolder(backup._id);
+    return;
+  }
+  try {
+    await pruneBackups(backup.databaseId);
+  } catch (error) {
+    // The new backup is good. The next one tries again.
+    console.error('Could not remove old backups:', error.codeName ?? error.code ?? error.name);
+  }
+}
+
+export async function startBackup({ client, databaseId }) {
+  const database = await Database.findById(databaseId);
+  if (!database) {
+    throw new AppError(404, 'DATABASE_NOT_FOUND', 'This database is not registered any more.');
+  }
+  const release = acquireLock(database.databaseName);
+  let backup;
+  try {
+    backup = await Backup.create({ databaseId: database._id });
+  } catch (error) {
+    release();
+    throw error;
+  }
+  // Not awaited: the page asks for the result later.
+  runBackup({ client, databaseName: database.databaseName, backup })
+    .catch((error) => console.error('Could not save a backup:', error.codeName ?? error.name))
+    .finally(release);
+  return backup;
 }

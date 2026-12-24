@@ -45,3 +45,7 @@ const reportSchema = new mongoose.Schema({
 });
 
 export const Report = mongoose.model('Report', reportSchema, 'reports');
+
+// The newest test restore of one backup, whatever its outcome, or null.
+export const latestTestOf = (backupId) =>
+  Report.findOne({ kind: 'test', backupId }).sort({ startedAt: -1, _id: -1 });

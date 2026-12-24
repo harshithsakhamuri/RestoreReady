@@ -1,7 +1,10 @@
 import express from 'express';
 import { APP_HOSTS, APP_ORIGINS } from './config.js';
 import { AppError, databaseUnavailable, errorHandler } from './errors.js';
+import { backupRoutes } from './routes/backups.js';
+import { databaseRoutes } from './routes/databases.js';
 import { healthRoutes } from './routes/health.js';
+import { sampleRoutes } from './routes/sample.js';
 
 // There is no login, so other websites open in the browser must not be able to call us.
 // Tools such as curl send no Origin header and are allowed.
@@ -37,6 +40,9 @@ export function createApp({ getDbState }) {
     if (!ready) throw databaseUnavailable(message);
     next();
   });
+  app.use('/api', databaseRoutes());
+  app.use('/api/backups', backupRoutes());
+  app.use('/api/sample', sampleRoutes());
 
   app.use(() => {
     throw new AppError(404, 'NOT_FOUND', 'There is nothing at this address.');

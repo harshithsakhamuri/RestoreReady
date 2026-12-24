@@ -6,6 +6,11 @@ export class AppError extends Error {
   }
 }
 
+export function assertId(id) {
+  if (/^[a-f0-9]{24}$/.test(id)) return;
+  throw new AppError(400, 'INVALID_ID', 'This is not a valid ID.');
+}
+
 export const databaseUnavailable = (message) =>
   new AppError(503, 'DATABASE_UNAVAILABLE', message);
 
