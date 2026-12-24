@@ -4,6 +4,7 @@ import { AppError, databaseUnavailable, errorHandler } from './errors.js';
 import { backupRoutes } from './routes/backups.js';
 import { databaseRoutes } from './routes/databases.js';
 import { healthRoutes } from './routes/health.js';
+import { reportRoutes } from './routes/reports.js';
 import { sampleRoutes } from './routes/sample.js';
 
 // There is no login, so other websites open in the browser must not be able to call us.
@@ -42,6 +43,7 @@ export function createApp({ getDbState }) {
   });
   app.use('/api', databaseRoutes());
   app.use('/api/backups', backupRoutes());
+  app.use('/api/reports', reportRoutes());
   app.use('/api/sample', sampleRoutes());
 
   app.use(() => {
