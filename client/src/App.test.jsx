@@ -54,6 +54,8 @@ const report = (changes) => ({
   headline: 'Recoverable in 14 seconds.',
   startedAt: '2026-12-24T10:00:00.000Z',
   restoreSeconds: 14,
+  checks: [],
+  collections: [],
   warning: null,
   error: null,
   ...changes,

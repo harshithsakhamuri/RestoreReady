@@ -179,6 +179,51 @@ a {
   text-wrap: balance;
 }
 
+.checks {
+  list-style: none;
+  margin: 1.5rem 0 0;
+  padding: 0;
+}
+
+.checks li {
+  color: var(--ink);
+  border-top: 1px solid var(--rule);
+  padding: 0.6rem 0 0.6rem 4.25rem;
+}
+
+/* Hangs in the space on the left, so long messages line up. */
+.checks strong {
+  display: inline-block;
+  width: 4.25rem;
+  margin-left: -4.25rem;
+}
+
+.checks .passed strong {
+  color: var(--proven);
+}
+
+.checks .failed strong {
+  color: var(--failed);
+}
+
+.checks span {
+  display: inline-block;
+  font-weight: 600;
+}
+
+.checks span::first-letter {
+  text-transform: uppercase;
+}
+
+summary {
+  cursor: pointer;
+}
+
+details li {
+  font-family: ui-monospace, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
 dl {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);

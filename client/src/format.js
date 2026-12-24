@@ -26,3 +26,11 @@ export function reportTone({ status, verdict }) {
   if (status === 'error' || verdict === 'failed') return 'failed';
   return verdict === 'passed' ? 'passed' : 'open';
 }
+
+// Reports hold IDs as Extended JSON, such as {"$oid":"65ab…"}. Shows only the value where it is simple.
+export function plainId(text) {
+  const id = JSON.parse(text);
+  if (typeof id === 'string') return id;
+  const value = id?.$oid ?? id?.$numberInt ?? id?.$numberLong ?? id?.$numberDouble;
+  return value ?? text;
+}

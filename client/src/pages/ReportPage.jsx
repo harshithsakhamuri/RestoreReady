@@ -1,7 +1,9 @@
 import { useCallback } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../api.js';
+import CollectionDetails from '../components/CollectionDetails.jsx';
 import ErrorMessage from '../components/ErrorMessage.jsx';
+import ReportSummary from '../components/ReportSummary.jsx';
 import { formatDate, KINDS, plural, reportTitle, reportTone } from '../format.js';
 import { usePolling } from '../usePolling.js';
 import { useTitle } from '../useTitle.js';
@@ -19,19 +21,6 @@ const EXPLANATIONS = {
       'The app restarted before this recovery finished. The sample shop may be incomplete. Run Recover again.',
   },
 };
-
-function FinishedResult({ report }) {
-  return (
-    <>
-      <h1>{report.headline}</h1>
-      {report.warning && (
-        <p className="warning">
-          <strong>Warning:</strong> {report.warning}
-        </p>
-      )}
-    </>
-  );
-}
 
 function UnfinishedResult({ report }) {
   return (
@@ -87,13 +76,13 @@ export default function ReportPage() {
         <>
           <article className={`certificate ${reportTone(report)}`}>
             {report.status === 'finished' ? (
-              // Checkpoint C: <ReportSummary report={report} /> replaces this one line.
-              <FinishedResult report={report} />
+              <ReportSummary report={report} />
             ) : (
               <UnfinishedResult report={report} />
             )}
           </article>
           <Facts report={report} />
+          {report.collections.length > 0 && <CollectionDetails collections={report.collections} />}
           <p>
             <Link to={`/databases/${report.databaseId}`}>Back to the database</Link>
           </p>
