@@ -1,0 +1,57 @@
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import mongoose from 'mongoose';
+import { connect, disconnect, getDbState } from '../src/db/connect.js';
+import { startTestDb } from './helpers.js';
+
+const savedUri = process.env.MONGODB_URI;
+let testDb;
+
+after(async () => {
+  await disconnect();
+  await testDb?.stop();
+  if (savedUri === undefined) delete process.env.MONGODB_URI;
+  else process.env.MONGODB_URI = savedUri;
+});
+
+test('before connecting, the message says it is still connecting', () => {
+  const state = getDbState();
+  assert.equal(state.ready, false);
+  assert.match(state.message, /Still connecting.*MONGODB_URI/s);
+  assert.doesNotMatch(state.message, /Windows|Smart App Control/);
+});
+
+test('an unreachable MONGODB_URI gives advice without the URI or password', async () => {
+  const printed = [];
+  const original = console.error;
+  console.error = (...args) => printed.push(args.join(' '));
+  try {
+    process.env.MONGODB_URI = 'mongodb://someone:s3cret@127.0.0.1:1/?serverSelectionTimeoutMS=300';
+    await connect();
+  } finally {
+    console.error = original;
+  }
+  const { ready, message } = getDbState();
+  assert.equal(ready, false);
+  assert.match(message, /MONGODB_URI/);
+  assert.match(message, /running/);
+  assert.doesNotMatch(message + printed.join(), /s3cret|ECONNREFUSED|someone/);
+  assert.deepEqual(printed, [message]);
+});
+
+test('the state follows the connection', async () => {
+  // startTestDb compares with the real MONGODB_URI, so put it back first.
+  if (savedUri === undefined) delete process.env.MONGODB_URI;
+  else process.env.MONGODB_URI = savedUri;
+  testDb = await startTestDb();
+  process.env.MONGODB_URI = testDb.uri;
+  assert.equal(await connect(), undefined);
+  assert.deepEqual(getDbState(), { ready: true, message: null });
+
+  mongoose.connection.emit('disconnected');
+  assert.equal(getDbState().ready, false);
+  assert.match(getDbState().message, /lost/);
+
+  mongoose.connection.emit('reconnected');
+  assert.deepEqual(getDbState(), { ready: true, message: null });
+});

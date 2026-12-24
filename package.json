@@ -1,0 +1,22 @@
+{
+  "name": "restoreready",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n server,client \"npm run dev -w server\" \"npm run dev -w client\"",
+    "dev:watch": "concurrently -k -n server,client \"npm run dev:watch -w server\" \"npm run dev -w client\"",
+    "test": "npm test -w server && npm test -w client",
+    "build": "npm run build -w client"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

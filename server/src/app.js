@@ -1,0 +1,35 @@
+import express from 'express';
+import { APP_ORIGINS } from './config.js';
+import { AppError, databaseUnavailable, errorHandler } from './errors.js';
+import { healthRoutes } from './routes/health.js';
+
+// There is no login, so other websites open in the browser must not be able to call us.
+// Tools such as curl send no Origin header and are allowed.
+function checkOrigin(req, res, next) {
+  const { origin } = req.headers;
+  if (origin !== undefined && !APP_ORIGINS.includes(origin)) {
+    throw new AppError(403, 'FORBIDDEN_ORIGIN', 'Open RestoreReady at http://localhost:5173.');
+  }
+  next();
+}
+
+export function createApp({ getDbState }) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(checkOrigin);
+  app.use(express.json());
+
+  app.use('/api/health', healthRoutes(getDbState));
+  // Every route below this line needs the database.
+  app.use('/api', (req, res, next) => {
+    const { ready, message } = getDbState();
+    if (!ready) throw databaseUnavailable(message);
+    next();
+  });
+
+  app.use(() => {
+    throw new AppError(404, 'NOT_FOUND', 'There is nothing at this address.');
+  });
+  app.use(errorHandler);
+  return app;
+}
