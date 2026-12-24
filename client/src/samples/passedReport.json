@@ -1,0 +1,89 @@
+{
+  "_id": "6b2d521b5b07c74eb4c5f045",
+  "kind": "test",
+  "status": "finished",
+  "verdict": "passed",
+  "headline": "Recoverable in 4 seconds. All 52,200 documents match, including 50,000 orders.",
+  "databaseId": "6b2d52095b07c74eb4c5f043",
+  "backupId": "6b2d52145b07c74eb4c5f044",
+  "isDamagedCopy": false,
+  "finishedAt": "2026-12-24T17:10:55.569Z",
+  "restoreSeconds": 3.631,
+  "warning": null,
+  "error": null,
+  "startedAt": "2026-12-24T17:10:51.291Z",
+  "checks": [
+    {
+      "name": "file",
+      "passed": true,
+      "message": "Both checksums match."
+    },
+    {
+      "name": "records",
+      "passed": true,
+      "message": "0 missing, 0 extra, 0 changed."
+    },
+    {
+      "name": "indexes",
+      "passed": true,
+      "message": "All indexes match."
+    },
+    {
+      "name": "coverage",
+      "passed": true,
+      "message": "No collections were skipped."
+    },
+    {
+      "name": "backup age",
+      "passed": true,
+      "message": "The backup was less than 1 hour old, within the limit of 24 hours."
+    },
+    {
+      "name": "restore time",
+      "passed": true,
+      "message": "Restoring took 3.631 seconds, within the limit of 60 seconds."
+    }
+  ],
+  "collections": [
+    {
+      "examples": {
+        "missing": [],
+        "extra": [],
+        "changed": []
+      },
+      "name": "customers",
+      "expected": 2000,
+      "restored": 2000,
+      "missing": 0,
+      "extra": 0,
+      "changed": 0
+    },
+    {
+      "examples": {
+        "missing": [],
+        "extra": [],
+        "changed": []
+      },
+      "name": "orders",
+      "expected": 50000,
+      "restored": 50000,
+      "missing": 0,
+      "extra": 0,
+      "changed": 0
+    },
+    {
+      "examples": {
+        "missing": [],
+        "extra": [],
+        "changed": []
+      },
+      "name": "products",
+      "expected": 200,
+      "restored": 200,
+      "missing": 0,
+      "extra": 0,
+      "changed": 0
+    }
+  ],
+  "__v": 1
+}

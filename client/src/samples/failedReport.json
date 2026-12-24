@@ -1,0 +1,110 @@
+{
+  "_id": "6b2d523b5b07c74eb4c5f049",
+  "kind": "test",
+  "status": "finished",
+  "verdict": "failed",
+  "headline": "320 orders are missing.",
+  "databaseId": "6b2d52095b07c74eb4c5f043",
+  "backupId": "6b2d52395b07c74eb4c5f047",
+  "isDamagedCopy": true,
+  "finishedAt": "2026-12-24T17:11:26.764Z",
+  "restoreSeconds": 3.08,
+  "warning": null,
+  "error": null,
+  "startedAt": "2026-12-24T17:11:23.060Z",
+  "checks": [
+    {
+      "name": "file",
+      "passed": false,
+      "message": "The backup file has changed since it was made."
+    },
+    {
+      "name": "records",
+      "passed": false,
+      "message": "320 missing, 0 extra, 0 changed."
+    },
+    {
+      "name": "indexes",
+      "passed": true,
+      "message": "All indexes match."
+    },
+    {
+      "name": "coverage",
+      "passed": true,
+      "message": "No collections were skipped."
+    },
+    {
+      "name": "backup age",
+      "passed": true,
+      "message": "The backup was less than 1 hour old, within the limit of 24 hours."
+    },
+    {
+      "name": "restore time",
+      "passed": true,
+      "message": "Restoring took 3.08 seconds, within the limit of 60 seconds."
+    }
+  ],
+  "collections": [
+    {
+      "examples": {
+        "missing": [],
+        "extra": [],
+        "changed": []
+      },
+      "name": "customers",
+      "expected": 2000,
+      "restored": 2000,
+      "missing": 0,
+      "extra": 0,
+      "changed": 0
+    },
+    {
+      "examples": {
+        "missing": [
+          "{\"$oid\":\"300000000000000000000000\"}",
+          "{\"$oid\":\"300000000000000000000001\"}",
+          "{\"$oid\":\"300000000000000000000002\"}",
+          "{\"$oid\":\"300000000000000000000003\"}",
+          "{\"$oid\":\"300000000000000000000004\"}",
+          "{\"$oid\":\"300000000000000000000005\"}",
+          "{\"$oid\":\"300000000000000000000006\"}",
+          "{\"$oid\":\"300000000000000000000007\"}",
+          "{\"$oid\":\"300000000000000000000008\"}",
+          "{\"$oid\":\"300000000000000000000009\"}",
+          "{\"$oid\":\"30000000000000000000000a\"}",
+          "{\"$oid\":\"30000000000000000000000b\"}",
+          "{\"$oid\":\"30000000000000000000000c\"}",
+          "{\"$oid\":\"30000000000000000000000d\"}",
+          "{\"$oid\":\"30000000000000000000000e\"}",
+          "{\"$oid\":\"30000000000000000000000f\"}",
+          "{\"$oid\":\"300000000000000000000010\"}",
+          "{\"$oid\":\"300000000000000000000011\"}",
+          "{\"$oid\":\"300000000000000000000012\"}",
+          "{\"$oid\":\"300000000000000000000013\"}"
+        ],
+        "extra": [],
+        "changed": []
+      },
+      "name": "orders",
+      "expected": 50000,
+      "restored": 49680,
+      "missing": 320,
+      "extra": 0,
+      "changed": 0
+    },
+    {
+      "examples": {
+        "missing": [],
+        "extra": [],
+        "changed": []
+      },
+      "name": "products",
+      "expected": 200,
+      "restored": 200,
+      "missing": 0,
+      "extra": 0,
+      "changed": 0
+    }
+  ],
+  "__v": 1
+}
