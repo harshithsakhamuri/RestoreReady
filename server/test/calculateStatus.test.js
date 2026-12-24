@@ -59,3 +59,13 @@ test('the first status that matches wins', () => {
   assert.equal(status({ ...old, latestTest: { verdict: 'failed' } }), 'Failing');
   assert.equal(status(old), 'Overdue');
 });
+
+test('a date in the future is Overdue, never Ready', () => {
+  assert.equal(status({ lastPassedAt: ago(-1) }), 'Overdue');
+  assert.equal(status({ newestBackupAt: ago(-1) }), 'Overdue');
+  assert.equal(status({ lastPassedAt: ago(-365 * DAY) }), 'Overdue');
+});
+
+test('a date exactly now is Ready', () => {
+  assert.equal(status({ lastPassedAt: now, newestBackupAt: now }), 'Ready');
+});
