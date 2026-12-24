@@ -302,6 +302,29 @@ test('the sample routes create, delete orders, copy and recover', async () => {
   assert.equal(await client.db(SAMPLE_DB).collection('orders').countDocuments(), 400);
 });
 
+test('the sample route replaces an existing shop only with reset: true', async () => {
+  await createSample(client, { orders: 1, customers: 1, products: 1 });
+  for (const body of [undefined, {}, { reset: false }, { reset: 'true' }]) {
+    assertError(await api.post('/api/sample').send(body), 409, 'SAMPLE_EXISTS', /already exists/);
+  }
+  assert.equal(await client.db(SAMPLE_DB).collection('orders').countDocuments(), 1);
+  assert.equal((await api.post('/api/sample').send({ reset: true })).status, 201);
+  assert.equal(await client.db(SAMPLE_DB).collection('orders').countDocuments(), 50000);
+});
+
+test('a backup is refused if the entry was removed before it got the lock', async (t) => {
+  const { id } = await register();
+  const findById = Database.findById.bind(Database);
+  t.mock.method(Database, 'findById', findById).mock.mockImplementationOnce(async (databaseId) => {
+    const found = await findById(databaseId);
+    await found.deleteOne();
+    return found;
+  });
+  assertError(await api.post(`/api/databases/${id}/backups`), 404, 'DATABASE_NOT_FOUND');
+  await waitUntilFree(SOURCE);
+  assert.equal(await Backup.countDocuments(), 0);
+});
+
 test('another website cannot use the changing routes', async () => {
   const res = await api.post('/api/sample').set('Origin', 'http://evil.example');
   assertError(res, 403, 'FORBIDDEN_ORIGIN');

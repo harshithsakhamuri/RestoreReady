@@ -1,5 +1,6 @@
 import { test, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { readFile, unlink } from 'node:fs/promises';
 import mongoose from 'mongoose';
 import { Backup } from '../src/models/Backup.js';
@@ -8,13 +9,14 @@ import { Report } from '../src/models/Report.js';
 import { SAMPLE_DB, SAMPLE_MARKER } from '../src/safety/guard.js';
 import { acquireLock } from '../src/safety/lock.js';
 import {
+  backupFolder,
   dataFile,
   fingerprintFile,
   readLines,
   removeBackupFolder,
   writeLines,
 } from '../src/services/backupFiles.js';
-import { createBackup, fingerprintDatabase, pruneBackups } from '../src/services/backupService.js';
+import { createBackup, fingerprintDatabase, pruneBackups, startBackup } from '../src/services/backupService.js';
 import { readAllIndexes } from '../src/services/indexService.js';
 import { runRecovery, startRecovery } from '../src/services/recoverService.js';
 import { createSample, deleteLiveOrders, makeDamagedCopy } from '../src/services/sampleService.js';
@@ -100,7 +102,7 @@ test('the same seed gives the same data twice, with indexes and varied types', a
   const documents = await fingerprintDatabase(shop);
   const indexes = await readAllIndexes(shop);
   await shop.collection('extra').insertOne({ _id: 1 });
-  await createSample(client, SIZES);
+  await createSample(client, { ...SIZES, reset: true });
   assert.deepEqual(await fingerprintDatabase(shop), documents);
   assert.deepEqual(await readAllIndexes(shop), indexes);
   assert.deepEqual([...documents].map(([name, list]) => [name, list.length]), [
@@ -124,6 +126,37 @@ test('a database with the sample name but no marker is refused', async () => {
   await assert.rejects(deleteLiveOrders(client), { code: 'SAMPLE_NOT_OURS' });
   assert.deepEqual(await shop.collection('orders').find().toArray(), [{ _id: 'theirs' }]);
   acquireLock(SAMPLE_DB)();
+});
+
+test('an existing sample shop is replaced only when a reset is asked for', async () => {
+  await createSample(client, SIZES);
+  await deleteLiveOrders(client);
+  const documents = await fingerprintDatabase(shop);
+  for (const reset of [undefined, false, 'true', 1]) {
+    await assert.rejects(createSample(client, { ...SIZES, reset }), {
+      status: 409, code: 'SAMPLE_EXISTS', message: /already exists/,
+    });
+  }
+  assert.deepEqual(await fingerprintDatabase(shop), documents);
+  await createSample(client, { ...SIZES, reset: true });
+  assert.equal(await shop.collection('orders').countDocuments(), 400);
+});
+
+test('a reset that fails halfway says that the shop may be incomplete', async (t) => {
+  await createSample(client, SIZES);
+  const errors = t.mock.method(console, 'error', () => {}).mock;
+  const fails = async () => { throw new Error('secret failure'); };
+  for (const method of ['insertMany', 'createIndexes']) {
+    const broken = t.mock.method(mongoose.mongo.Collection.prototype, method, fails);
+    await assert.rejects(createSample(client, { ...SIZES, reset: true }), {
+      status: 500, code: 'SAMPLE_INCOMPLETE', message: /may be incomplete\. Reset it again/,
+    });
+    broken.mock.restore();
+  }
+  assert.equal(errors.callCount(), 2);
+  assert.doesNotMatch(errors.calls[0].arguments.join(' '), /secret/);
+  await createSample(client, { ...SIZES, reset: true });
+  assert.equal(await shop.collection('orders').countDocuments(), 400);
 });
 
 test('delete live orders removes only the orders', async () => {
@@ -163,7 +196,7 @@ test('a damaged copy is refused when it would not be true', async () => {
   const small = await backUp();
   await assert.rejects(makeDamagedCopy(small.id), { code: 'DAMAGED_COPY_NOT_POSSIBLE' });
 
-  await createSample(client, SIZES);
+  await createSample(client, { ...SIZES, reset: true });
   const backup = await backUp();
   const copyId = await makeDamagedCopy(backup.id);
   await assert.rejects(makeDamagedCopy(String(copyId)), { code: 'DAMAGED_COPY_NOT_POSSIBLE' });
@@ -258,6 +291,20 @@ test('Recover is refused while another operation runs, and for an unmarked shop'
   await assertRefused(backup, { code: 'SAMPLE_NOT_OURS' });
 });
 
+test('Recover reads the backup under the lock, so it cannot be pruned after that', async (t) => {
+  const backup = await provenBackup();
+  const findById = Backup.findById.bind(Backup);
+  const { mock } = t.mock.method(Backup, 'findById', async (id) => {
+    assert.throws(() => acquireLock(SAMPLE_DB)(), { code: 'DATABASE_BUSY' });
+    return findById(id);
+  });
+  assert.equal((await recover(backup)).verdict, 'passed');
+  assert.ok(mock.callCount() > 0);
+  mock.restore();
+  await backup.deleteOne();
+  await assertRefused(backup, { status: 404, code: 'BACKUP_NOT_FOUND' });
+});
+
 // The checks run again just before the data is replaced.
 test('runRecovery touches nothing if the files changed after it was started', async () => {
   const backup = await provenBackup();
@@ -334,6 +381,28 @@ test('pruning keeps only 5 when a recoverable one is among them', async () => {
   await proof(backups[6]);
   await pruneBackups(database._id);
   assert.deepEqual(await idsLeft(), backups.slice(0, 5).map((b) => b.id));
+});
+
+test('pruning never removes the backup that was just made, even if others have later dates', async () => {
+  const later = [];
+  for (let hours = 1; hours <= 6; hours += 1) later.push(await oldBackup(-hours));
+  const made = await oldBackup(0);
+  await pruneBackups(database._id, made._id);
+  assert.deepEqual((await idsLeft()).sort(), [made, ...later.slice(1)].map((b) => b.id).sort());
+});
+
+test('a new backup survives its own pruning, and the folder of the oldest one is deleted', async () => {
+  await createSample(client, SIZES);
+  const later = [];
+  for (let hours = 1; hours <= 6; hours += 1) {
+    later.push(await backUp({ startedAt: new Date(Date.now() + hours * HOUR) }));
+  }
+  const made = await startBackup({ client, databaseId: database.id });
+  await waitUntilFree(SAMPLE_DB);
+  assert.ok(await Backup.exists({ _id: made._id }));
+  assert.equal(existsSync(dataFile(made._id)), true);
+  assert.equal(existsSync(backupFolder(later[0]._id)), false);
+  for (const backup of later.slice(1)) assert.equal(existsSync(dataFile(backup._id)), true);
 });
 
 test('status ignores damaged copies, unfinished and empty tests, and recoveries', async () => {

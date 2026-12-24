@@ -1,6 +1,6 @@
 import { copyFile, mkdir } from 'node:fs/promises';
 import mongoose from 'mongoose';
-import { AppError } from '../errors.js';
+import { AppError, describeError } from '../errors.js';
 import { Backup } from '../models/Backup.js';
 import { Database } from '../models/Database.js';
 import { assertWritableDb, claimSampleDb, getSampleDb, SAMPLE_DB, SAMPLE_MARKER } from '../safety/guard.js';
@@ -114,17 +114,46 @@ async function fill(db, name, count, make) {
   }
 }
 
-// Creates the sample shop, or puts it back to how it started.
-export async function createSample(client, { orders = 50000, customers = 2000, products = 200 } = {}) {
-  const release = acquireLock(SAMPLE_DB);
+async function assertNoSample(client) {
+  const markers = await client.db(SAMPLE_DB).listCollections({ name: SAMPLE_MARKER }).toArray();
+  if (markers.length === 0) return;
+  throw new AppError(
+    409,
+    'SAMPLE_EXISTS',
+    'The sample shop already exists, so nothing was changed. To replace its data, choose "Reset sample shop".',
+  );
+}
+
+async function replaceSampleData(db, sizes) {
   try {
-    const db = await claimSampleDb(client);
     await emptySampleDb(db);
     const random = randomFrom(SEED);
+    await fill(db, 'products', sizes.products, (n) => product(random, n));
+    await fill(db, 'customers', sizes.customers, (n) => customer(random, n));
+    await fill(db, 'orders', sizes.orders, (n) => order(random, n, sizes));
+  } catch (error) {
+    // Our own errors come from the guard, before anything was changed.
+    if (error instanceof AppError) throw error;
+    console.error(describeError(error));
+    throw new AppError(
+      500,
+      'SAMPLE_INCOMPLETE',
+      'The sample shop could not be finished, so it may be incomplete. Reset it again.',
+    );
+  }
+}
+
+// Creates the sample shop. An existing one is put back to how it started, but only if reset is true.
+export async function createSample(
+  client,
+  { orders = 50000, customers = 2000, products = 200, reset = false } = {},
+) {
+  const release = acquireLock(SAMPLE_DB);
+  try {
+    if (reset !== true) await assertNoSample(client);
+    const db = await claimSampleDb(client);
     const sizes = { orders, customers, products };
-    await fill(db, 'products', products, (n) => product(random, n));
-    await fill(db, 'customers', customers, (n) => customer(random, n));
-    await fill(db, 'orders', orders, (n) => order(random, n, sizes));
+    await replaceSampleData(db, sizes);
     return { databaseName: SAMPLE_DB, ...sizes };
   } finally {
     release();

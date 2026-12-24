@@ -36,7 +36,7 @@ export async function startAppTest(appDbName) {
   }
   await reset();
   // The services get the client that the app itself would use.
-  return { client: mongoose.connection.getClient(), reset, stop };
+  return { client: mongoose.connection.getClient(), uri, reset, stop };
 }
 
 // The lock is released last, so a free lock means the background work is over.

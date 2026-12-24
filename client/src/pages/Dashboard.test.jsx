@@ -53,6 +53,69 @@ test('asks before resetting a registered sample shop', async () => {
   expect(calls.filter((call) => call.route.startsWith('POST'))).toEqual([]);
 });
 
+const posts = (calls, path) => calls.filter((call) => call.route === `POST ${path}`);
+
+test('sends reset: true only after the dialog is confirmed', async () => {
+  let exists = false;
+  const calls = fakeServer({
+    ...empty,
+    'GET /api/databases': () => reply(200, { databases: exists ? [database()] : [] }),
+    'POST /api/sample': () => {
+      exists = true;
+      return reply(201, { databaseName: 'rr_demo_shop' });
+    },
+    'POST /api/databases': () => reply(201, { database: database() }),
+  });
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: 'Create sample shop' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Reset sample shop' }));
+  expect(posts(calls, '/api/sample').map((call) => call.body)).toEqual([{ reset: false }]);
+  fireEvent.click(screen.getByRole('button', { name: 'Replace with new data' }));
+  await waitFor(() => expect(posts(calls, '/api/sample')).toHaveLength(2));
+  expect(posts(calls, '/api/sample')[1].body).toEqual({ reset: true });
+});
+
+test('Try again after a failed registration only registers', async () => {
+  let isDown = true;
+  const calls = fakeServer({
+    ...empty,
+    'GET /api/databases': { databases: [database()] },
+    'POST /api/sample': () => reply(201, { databaseName: 'rr_demo_shop' }),
+    'POST /api/databases': () =>
+      isDown ? errorReply(500, 'INTERNAL_ERROR', 'It broke.') : reply(201, { database: database() }),
+  });
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: 'Reset sample shop' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Replace with new data' }));
+  const again = await screen.findByRole('button', { name: 'Try again' });
+  await waitFor(() => expect(again.disabled).toBe(false));
+  isDown = false;
+  fireEvent.click(again);
+  expect(await screen.findByText('The sample shop is ready.')).toBeTruthy();
+  expect(posts(calls, '/api/sample')).toHaveLength(1);
+  expect(posts(calls, '/api/databases')).toHaveLength(2);
+});
+
+test('a page that did not know about the sample shop refreshes, and the next click asks', async () => {
+  let names = [];
+  const calls = fakeServer({
+    ...empty,
+    'GET /api/server-databases': () => reply(200, { databases: names }),
+    'POST /api/sample': () => errorReply(409, 'SAMPLE_EXISTS', 'The sample shop already exists.'),
+  });
+  show();
+  const button = await screen.findByRole('button', { name: 'Create sample shop' });
+  names = ['rr_demo_shop']; // made in another tab
+  fireEvent.click(button);
+  expect(await screen.findByText('The sample shop already exists.')).toBeTruthy();
+  const reset = await screen.findByRole('button', { name: 'Reset sample shop' });
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  await waitFor(() => expect(reset.disabled).toBe(false));
+  fireEvent.click(reset);
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  expect(posts(calls, '/api/sample')).toHaveLength(1);
+});
+
 test('sends the targets of a new entry as numbers', async () => {
   const calls = fakeServer({
     ...empty,

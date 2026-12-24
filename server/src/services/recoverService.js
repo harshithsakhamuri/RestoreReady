@@ -4,9 +4,9 @@ import { Backup } from '../models/Backup.js';
 import { Database } from '../models/Database.js';
 import { latestTestOf, Report } from '../models/Report.js';
 import { getSampleDb, SAMPLE_DB } from '../safety/guard.js';
-import { acquireLock } from '../safety/lock.js';
 import { verifyFiles } from './backupFiles.js';
 import { buildIndexes } from './indexService.js';
+import { startJob } from './jobs.js';
 import { restoreDocuments } from './restoreService.js';
 import { emptySampleDb } from './sampleService.js';
 import { checkIndexes, checkRecords } from './testService.js';
@@ -110,25 +110,21 @@ export async function runRecovery({ client, report }) {
 }
 
 export async function startRecovery({ client, backupId }) {
-  const backup = await findBackup(backupId);
-  // Always the sample's lock: assertRecoverable refuses every other database.
-  const release = acquireLock(SAMPLE_DB);
-  let report;
-  try {
-    const { warning } = await assertRecoverable(client, backup);
-    report = await Report.create({
-      kind: 'recovery',
-      databaseId: backup.databaseId,
-      backupId: backup._id,
-      warning,
-    });
-  } catch (error) {
-    release();
-    throw error;
-  }
-  // Not awaited: the page asks for the result later.
-  runRecovery({ client, report })
-    .catch((error) => console.error('Could not save a recovery report:', error.codeName ?? error.name))
-    .finally(release);
-  return report;
+  return startJob({
+    // Always the sample's lock: assertRecoverable refuses every other database.
+    databaseName: SAMPLE_DB,
+    create: async (_id) => {
+      // Read under the lock, so that it cannot be pruned after this.
+      const backup = await findBackup(backupId);
+      const { warning } = await assertRecoverable(client, backup);
+      return Report.create({
+        _id,
+        kind: 'recovery',
+        databaseId: backup.databaseId,
+        backupId: backup._id,
+        warning,
+      });
+    },
+    run: (report) => runRecovery({ client, report }),
+  });
 }

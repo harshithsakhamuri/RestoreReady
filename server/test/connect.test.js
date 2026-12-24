@@ -1,9 +1,15 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { setTimeout as sleep } from 'node:timers/promises';
 import mongoose from 'mongoose';
 import { APP_DB } from '../src/config.js';
-import { connect, disconnect, getDbState } from '../src/db/connect.js';
+import { connect, disconnect, getDbState, prepareAgain } from '../src/db/connect.js';
 import { startTestDb } from './helpers.js';
+
+async function waitUntilReady() {
+  for (let i = 0; i < 500 && !getDbState().ready; i += 1) await sleep(10);
+  assert.equal(getDbState().ready, true);
+}
 
 const savedUri = process.env.MONGODB_URI;
 let testDb;
@@ -81,6 +87,53 @@ test('a reconnection during that work does not make the app ready too early', as
     },
   });
   assert.equal(readyDuringWork, false);
+  assert.equal(getDbState().ready, true);
+});
+
+test('after a lost connection the work runs again before the app is ready', async () => {
+  await disconnect();
+  let runs = 0;
+  await connect({ beforeReady: async () => { runs += 1; } });
+  mongoose.connection.emit('disconnected');
+  mongoose.connection.emit('reconnected');
+  assert.equal(getDbState().ready, false);
+  await waitUntilReady();
+  assert.equal(runs, 2);
+});
+
+test('work that MongoDB stopped is tried again, and the app is not ready before it succeeds', async () => {
+  await disconnect();
+  const readyDuringWork = [];
+  await connect({
+    beforeReady: async () => {
+      readyDuringWork.push(getDbState().ready);
+      if (readyDuringWork.length < 3) throw new mongoose.mongo.MongoNetworkError('lost');
+    },
+  });
+  assert.deepEqual(readyDuringWork, [false, false, false]);
+  assert.equal(getDbState().ready, true);
+});
+
+test('work that fails for another reason does not keep the app unavailable', async (t) => {
+  const { mock } = t.mock.method(console, 'error', () => {});
+  await disconnect();
+  let runs = 0;
+  await connect({ beforeReady: async () => { runs += 1; throw new Error('secret'); } });
+  assert.equal(runs, 1);
+  assert.equal(getDbState().ready, true);
+  assert.doesNotMatch(mock.calls.flatMap((call) => call.arguments).join(' '), /secret/);
+});
+
+test('work that is asked for while it already runs is done once more', async () => {
+  await disconnect();
+  let runs = 0;
+  await connect({
+    beforeReady: async () => {
+      runs += 1;
+      if (runs === 1) prepareAgain();
+    },
+  });
+  assert.equal(runs, 2);
   assert.equal(getDbState().ready, true);
 });
 

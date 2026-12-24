@@ -17,7 +17,7 @@ const BACKUP_STATUS = {
   running: 'Running',
   complete: 'Complete',
   failed: 'Failed',
-  interrupted: 'Interrupted by a restart',
+  interrupted: 'Interrupted',
 };
 
 function deleteOrdersWarning({ databaseName }) {

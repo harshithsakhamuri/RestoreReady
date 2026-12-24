@@ -22,9 +22,8 @@ async function load() {
 // Nothing on this page waits for a job.
 const once = () => true;
 
-async function createSample() {
-  const { databaseName } = await api('/api/sample', { method: 'POST' });
-  const entry = { name: 'Sample shop', owner: 'Demo', databaseName, ...DEFAULT_TARGETS };
+async function registerSample() {
+  const entry = { name: 'Sample shop', owner: 'Demo', databaseName: SAMPLE, ...DEFAULT_TARGETS };
   try {
     await api('/api/databases', { method: 'POST', body: entry });
   } catch (error) {
@@ -79,12 +78,21 @@ export default function Dashboard() {
   const registered = data?.databases.some((database) => database.databaseName === SAMPLE);
   const sampleExists = registered || data?.names.includes(SAMPLE);
 
-  const sample = () =>
+  function sample() {
+    const reset = Boolean(sampleExists);
     action.start({
       label: 'Creating the sample shop…',
-      run: createSample,
-      confirm: sampleExists ? RESET_WARNING : undefined,
+      confirm: reset ? RESET_WARNING : undefined,
+      // The page reloads after a failure, so its own button then knows whether to ask.
+      retry: false,
+      async run() {
+        await api('/api/sample', { method: 'POST', body: { reset } });
+        // The data is there now, so "Try again" must only register it.
+        Object.assign(this, { run: registerSample, confirm: undefined, retry: true });
+        return registerSample();
+      },
     });
+  }
 
   const register = (entry) =>
     action.start({

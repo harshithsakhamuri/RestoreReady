@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
+import mongoose from 'mongoose';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import { AppError, describeError, errorHandler } from '../src/errors.js';
+import { AppError, describeError, errorHandler, isConnectionError } from '../src/errors.js';
 
 const ready = () => ({ ready: true, message: null });
 const notReady = () => ({ ready: false, message: 'Set MONGODB_URI in .env, then restart.' });
@@ -132,4 +133,20 @@ test('errors use one format and unknown ones hide their details', async () => {
   assert.equal(logged.length, 1);
   assert.match(logged[0].join(' '), /app\.test\.js/);
   assert.doesNotMatch(logged[0].join(' '), /secret/);
+});
+
+test('only errors about reaching MongoDB count as connection errors', async () => {
+  const { MongoNetworkError, MongoServerError } = mongoose.mongo;
+  // Never opened, so Mongoose gives up after waiting for a connection.
+  const Thing = mongoose.createConnection().model('Thing', new mongoose.Schema({}, { bufferTimeoutMS: 10 }));
+  const waited = await Thing.findOne().catch((error) => error);
+  const stopping = new MongoServerError({ message: 'stopping', code: 11600 });
+  for (const error of [waited, stopping, new MongoNetworkError('lost')]) {
+    assert.equal(isConnectionError(error), true, error.message);
+  }
+  const refused = new MongoServerError({ message: 'not allowed', code: 13 });
+  const locked = Object.assign(new Error('busy file'), { code: 'EBUSY' });
+  for (const error of [refused, locked, new AppError(404, 'X', 'x'), new mongoose.Error('other')]) {
+    assert.equal(isConnectionError(error), false, error.message);
+  }
 });

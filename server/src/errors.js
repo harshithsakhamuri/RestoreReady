@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+
 export class AppError extends Error {
   constructor(status, code, message) {
     super(message);
@@ -13,6 +15,21 @@ export function assertId(id) {
 
 export const databaseUnavailable = (message) =>
   new AppError(503, 'DATABASE_UNAVAILABLE', message);
+
+// MongoDB's codes for "this server is stopping, starting or not the primary at the moment".
+const UNAVAILABLE_CODES = [91, 189, 10107, 11600, 11602, 13435, 13436];
+
+// True if MongoDB could not be reached, so the same work can succeed later.
+export function isConnectionError(error) {
+  const { MongoNetworkError, MongoServerSelectionError } = mongoose.mongo;
+  return (
+    error instanceof MongoNetworkError ||
+    error instanceof MongoServerSelectionError ||
+    UNAVAILABLE_CODES.includes(error.code) ||
+    // Mongoose holds operations back while disconnected, then gives up with this plain error.
+    (error instanceof mongoose.Error && /buffering timed out/.test(error.message))
+  );
+}
 
 // For the terminal: what failed and where, without the message, which can hold document values.
 export function describeError(error) {

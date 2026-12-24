@@ -1,15 +1,15 @@
 import mongoose from 'mongoose';
-import { AppError, describeError } from '../errors.js';
+import { AppError, describeError, isConnectionError } from '../errors.js';
 import { Backup } from '../models/Backup.js';
 import { Database } from '../models/Database.js';
 import { Report } from '../models/Report.js';
 import { dropTempDb, getTempDb, tempNameFor } from '../safety/guard.js';
-import { acquireLock } from '../safety/lock.js';
 import { readFingerprints, verifyFiles } from './backupFiles.js';
 import { fingerprintDatabase } from './backupService.js';
 import { compareFingerprints } from './compareService.js';
 import { calculateStatus } from './calculateStatus.js';
 import { buildIndexes, compareIndexes, readAllIndexes } from './indexService.js';
+import { startJob } from './jobs.js';
 import { restoreDocuments } from './restoreService.js';
 import { buildVerdict, duration, quantity } from './verdict.js';
 
@@ -138,39 +138,38 @@ function checkRestoreTime(seconds, { maxRestoreSeconds }) {
   return check('restore time', passed, `Restoring took ${quantity(seconds, 'second', 3)}, ${limit}`);
 }
 
+// Returns false if it is worth trying again when MongoDB is back.
 async function dropQuietly(client, reportId) {
   try {
     await dropTempDb(client, tempNameFor(reportId));
   } catch (error) {
     // The result of the test matters more. The next start of the app tries again.
     console.error('Could not remove a temporary database:', error.codeName ?? error.name);
+    return !isConnectionError(error);
   }
+  return true;
 }
 
 async function restoreAndCompare(client, report) {
   const backup = await findBackup(report.backupId);
   const database = await findDatabase(report.databaseId);
   const files = await verifyFiles(backup);
-  try {
-    const tempDb = getTempDb(client, report.id);
-    const restored = await restoreDocuments({ db: tempDb, backupId: backup.id });
-    // Before the indexes: an expiry index would delete old documents.
-    const { collections, records } = await checkRecords(backup.id, tempDb, restored.unreadableLines);
-    const built = await buildIndexes(tempDb, restored.indexes);
-    const restoreSeconds = (restored.milliseconds + built.milliseconds) / 1000;
-    const checks = [
-      check('file', files.ok, files.message),
-      records,
-      await checkIndexes(backup, tempDb, restored.indexes, built.failures),
-      checkCoverage(backup),
-      checkAge(report, backup, database),
-      checkRestoreTime(restoreSeconds, database),
-    ];
-    const { verdict, headline } = buildVerdict({ checks, collections, restoreSeconds });
-    return { status: 'finished', verdict, headline, restoreSeconds, checks, collections };
-  } finally {
-    await dropQuietly(client, report.id);
-  }
+  const tempDb = getTempDb(client, report.id);
+  const restored = await restoreDocuments({ db: tempDb, backupId: backup.id });
+  // Before the indexes: an expiry index would delete old documents.
+  const { collections, records } = await checkRecords(backup.id, tempDb, restored.unreadableLines);
+  const built = await buildIndexes(tempDb, restored.indexes);
+  const restoreSeconds = (restored.milliseconds + built.milliseconds) / 1000;
+  const checks = [
+    check('file', files.ok, files.message),
+    records,
+    await checkIndexes(backup, tempDb, restored.indexes, built.failures),
+    checkCoverage(backup),
+    checkAge(report, backup, database),
+    checkRestoreTime(restoreSeconds, database),
+  ];
+  const { verdict, headline } = buildVerdict({ checks, collections, restoreSeconds });
+  return { status: 'finished', verdict, headline, restoreSeconds, checks, collections };
 }
 
 // A save can succeed although its answer is lost, so an error also clears what was saved.
@@ -188,10 +187,13 @@ function errorResult(error) {
 
 export async function runTest({ client, report }) {
   let result;
+  let isDropped;
   try {
     result = { ...(await restoreAndCompare(client, report)), finishedAt: new Date() };
   } catch (error) {
     result = errorResult(error);
+  } finally {
+    isDropped = await dropQuietly(client, report.id);
   }
   try {
     await report.set(result).save();
@@ -199,31 +201,29 @@ export async function runTest({ client, report }) {
     // Without this, a result that MongoDB refuses would leave the report running for ever.
     await Report.updateOne({ _id: report._id }, errorResult(error));
   }
+  // The report is saved, so MongoDB answers again.
+  if (!isDropped) await dropTempDb(client, tempNameFor(report.id));
 }
 
 export async function startTest({ client, backupId }) {
   const backup = await findBackup(backupId);
   assertComplete(backup);
   const { databaseName } = await findDatabase(backup.databaseId);
-
-  const release = acquireLock(databaseName);
-  let report;
-  try {
-    report = await Report.create({
-      kind: 'test',
-      databaseId: backup.databaseId,
-      backupId: backup._id,
-      isDamagedCopy: backup.isDamagedCopy,
-    });
-  } catch (error) {
-    release();
-    throw error;
-  }
-  // Not awaited: the page asks for the result later.
-  runTest({ client, report })
-    .catch((error) => console.error('Could not save a test report:', error.codeName ?? error.name))
-    .finally(release);
-  return report;
+  return startJob({
+    databaseName,
+    create: async (_id) => {
+      // Again, under the lock: it can have been pruned a moment ago.
+      await findBackup(backupId);
+      return Report.create({
+        _id,
+        kind: 'test',
+        databaseId: backup.databaseId,
+        backupId: backup._id,
+        isDamagedCopy: backup.isDamagedCopy,
+      });
+    },
+    run: (report) => runTest({ client, report }),
+  });
 }
 
 // Damaged copies, tests cut short and backups with nothing to prove say nothing about a database.

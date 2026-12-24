@@ -5,7 +5,6 @@ import { AppError, describeError } from '../errors.js';
 import { Backup } from '../models/Backup.js';
 import { Database } from '../models/Database.js';
 import { latestTestOf } from '../models/Report.js';
-import { acquireLock } from '../safety/lock.js';
 import {
   backupFolder,
   checksumsOf,
@@ -18,6 +17,7 @@ import {
 import { listCollections } from './collections.js';
 import { encodeLine, fingerprint, idOf, readDocument } from './fingerprint.js';
 import { readIndexes } from './indexService.js';
+import { startJob } from './jobs.js';
 import { canRecover } from './verdict.js';
 
 const { EJSON } = mongoose.mongo.BSON;
@@ -120,11 +120,13 @@ export async function createBackup({ client, databaseName, backupId, limits = {}
 const KEPT_BACKUPS = 5;
 
 // Keeps the newest 5 real backups, and the newest one that can be recovered if it is older.
+// The one just made always stays: after a change of the clock, older ones can carry later dates.
 // The caller holds the database's lock. Damaged copies are left alone.
-export async function pruneBackups(databaseId) {
+export async function pruneBackups(databaseId, madeId) {
   const backups = await Backup.find({ databaseId, status: 'complete', isDamagedCopy: false })
     .sort({ startedAt: -1, _id: -1 });
   const keep = new Set(backups.slice(0, KEPT_BACKUPS));
+  for (const backup of backups) if (backup._id.equals(madeId)) keep.add(backup);
   for (const backup of backups) {
     if (!canRecover(await latestTestOf(backup._id)).allowed) continue;
     keep.add(backup);
@@ -157,29 +159,28 @@ async function runBackup({ client, databaseName, backup }) {
     return;
   }
   try {
-    await pruneBackups(backup.databaseId);
+    await pruneBackups(backup.databaseId, backup._id);
   } catch (error) {
     // The new backup is good. The next one tries again.
     console.error('Could not remove old backups:', error.codeName ?? error.code ?? error.name);
   }
 }
 
-export async function startBackup({ client, databaseId }) {
+async function findDatabase(databaseId) {
   const database = await Database.findById(databaseId);
-  if (!database) {
-    throw new AppError(404, 'DATABASE_NOT_FOUND', 'This database is not registered any more.');
-  }
-  const release = acquireLock(database.databaseName);
-  let backup;
-  try {
-    backup = await Backup.create({ databaseId: database._id });
-  } catch (error) {
-    release();
-    throw error;
-  }
-  // Not awaited: the page asks for the result later.
-  runBackup({ client, databaseName: database.databaseName, backup })
-    .catch((error) => console.error('Could not save a backup:', error.codeName ?? error.name))
-    .finally(release);
-  return backup;
+  if (database) return database;
+  throw new AppError(404, 'DATABASE_NOT_FOUND', 'This database is not registered any more.');
+}
+
+export async function startBackup({ client, databaseId }) {
+  const { databaseName } = await findDatabase(databaseId);
+  return startJob({
+    databaseName,
+    create: async (_id) => {
+      // Again, under the lock: the entry can have been removed a moment ago.
+      await findDatabase(databaseId);
+      return Backup.create({ _id, databaseId });
+    },
+    run: (backup) => runBackup({ client, databaseName, backup }),
+  });
 }

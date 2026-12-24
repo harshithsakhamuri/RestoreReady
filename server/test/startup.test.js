@@ -148,3 +148,36 @@ test('an interrupted recovery says the sample shop may be incomplete', async () 
   assert.equal(saved.status, 'interrupted');
   assert.match(saved.error, /sample shop may be incomplete/);
 });
+
+test('a lost connection in any step is passed on, so that the caller tries again', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const lost = async () => { throw new mongoose.mongo.MongoNetworkError('lost'); };
+  const report = await newReport();
+  await fillDatabase(tempNameFor(report._id));
+  const backup = await newBackup('running');
+  for (const [target, method] of [
+    [Report, 'updateMany'],
+    [mongoose.mongo.Db.prototype, 'dropDatabase'],
+    [Backup, 'updateMany'],
+  ]) {
+    const { mock } = t.mock.method(target, method, lost);
+    await assert.rejects(cleanUpAfterRestart(client), mongoose.mongo.MongoNetworkError, method);
+    mock.restore();
+  }
+  await cleanUpAfterRestart(client);
+  assert.equal((await Report.findById(report._id)).status, 'interrupted');
+  assert.equal(await isFilled(tempNameFor(report._id)), false);
+  assert.equal((await Backup.findById(backup._id)).status, 'interrupted');
+});
+
+test('a result that is saved during the cleanup is kept', async (t) => {
+  const report = await newReport();
+  const updateMany = Report.updateMany.bind(Report);
+  t.mock.method(Report, 'updateMany', async (...args) => {
+    await Report.updateOne({ _id: report._id }, { status: 'finished', verdict: 'passed' });
+    return updateMany(...args);
+  });
+  await cleanUpAfterRestart(client);
+  const saved = await Report.findById(report._id);
+  assert.deepEqual([saved.status, saved.verdict, saved.error], ['finished', 'passed', null]);
+});

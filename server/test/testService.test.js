@@ -457,6 +457,22 @@ test('the lock is held until the temporary database is dropped', async (t) => {
   assert.equal(wasLocked, true);
 });
 
+test('a backup that is pruned before the test gets the lock gives 404', async (t) => {
+  await fillShop();
+  const backup = await backUp();
+  const findById = Backup.findById.bind(Backup);
+  t.mock.method(Backup, 'findById', findById).mock.mockImplementationOnce(async (id) => {
+    const found = await findById(id);
+    await found.deleteOne();
+    return found;
+  });
+  await assert.rejects(startTest({ client, backupId: backup.id }), {
+    status: 404, code: 'BACKUP_NOT_FOUND',
+  });
+  assert.equal(await Report.countDocuments(), 0);
+  acquireLock(SOURCE)();
+});
+
 test('only a complete, known backup can be tested', async () => {
   await fillShop();
   for (const backupId of [newId(), 'nonsense', undefined]) {

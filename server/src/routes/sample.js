@@ -8,7 +8,7 @@ export function sampleRoutes() {
   const router = Router();
 
   router.post('/', async (req, res) => {
-    res.status(201).json(await createSample(client()));
+    res.status(201).json(await createSample(client(), { reset: req.body?.reset === true }));
   });
 
   router.delete('/orders', async (req, res) => {

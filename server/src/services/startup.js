@@ -1,20 +1,36 @@
+import { isConnectionError } from '../errors.js';
 import { Backup } from '../models/Backup.js';
 import { Report } from '../models/Report.js';
 import { dropTempDb, isTempName, tempNameFor } from '../safety/guard.js';
 import { removeBackupFolder } from './backupFiles.js';
+import { isActive } from './jobs.js';
 
-const interrupted = () => ({
-  status: 'interrupted',
-  finishedAt: new Date(),
-  error: 'The app was closed before this finished. Start it again.',
-});
+const CUT_SHORT = 'The app was closed, or lost MongoDB, before this finished. Start it again.';
+// A recovery changes live data, so it needs its own message.
+const RECOVERY_CUT_SHORT =
+  'The app was closed, or lost MongoDB, during Recover. The sample shop may be incomplete. ' +
+  'Run Recover again.';
 
-// One failure must not stop the other steps.
+// Marks the records that say "running" although no job of this process works on them.
+async function interruptAbandoned(Model, filter, error) {
+  const running = await Model.find({ ...filter, status: 'running' }, '_id').lean();
+  // Asked after the search: every record found that has a live job is already known here.
+  const abandoned = running.map(({ _id }) => _id).filter((_id) => !isActive(_id));
+  await Model.updateMany(
+    // The status again, because a job can have saved its result since the search.
+    { _id: { $in: abandoned }, status: 'running' },
+    { status: 'interrupted', finishedAt: new Date(), error },
+  );
+}
+
+// One failure must not stop the other steps. Without MongoDB they would all fail, so that one is
+// passed on and the caller starts again later.
 async function attempt(what, work) {
   try {
     await work();
   } catch (error) {
-    console.error(`Startup could not ${what}:`, error.codeName ?? error.code ?? error.name);
+    if (isConnectionError(error)) throw error;
+    console.error(`Cleanup could not ${what}:`, error.codeName ?? error.code ?? error.name);
   }
 }
 
@@ -26,7 +42,7 @@ async function dropLeftovers(client) {
   if (found.size === 0) return;
   for (const { _id } of await Report.find({}, '_id').lean()) {
     const name = tempNameFor(_id);
-    if (found.has(name)) await attempt(`remove ${name}`, () => dropTempDb(client, name));
+    if (found.has(name) && !isActive(_id)) await attempt(`remove ${name}`, () => dropTempDb(client, name));
   }
 }
 
@@ -38,18 +54,14 @@ async function removePartialBackups() {
   }
 }
 
-// Only for a start, before any new job: it treats every running job as cut short.
+// Runs after a start of the app and after every reconnection. Live jobs are left alone.
 export async function cleanUpAfterRestart(client) {
-  // Recoveries first: this one changes live data, so it needs its own message.
   await attempt('mark interrupted recoveries', () =>
-    Report.updateMany({ status: 'running', kind: 'recovery' }, {
-      ...interrupted(),
-      error: 'The app was closed during Recover. The sample shop may be incomplete. Run Recover again.',
-    }));
-  await attempt('mark interrupted reports', () =>
-    Report.updateMany({ status: 'running' }, interrupted()));
+    interruptAbandoned(Report, { kind: 'recovery' }, RECOVERY_CUT_SHORT));
+  await attempt('mark interrupted tests', () =>
+    interruptAbandoned(Report, { kind: 'test' }, CUT_SHORT));
   await attempt('look for temporary databases', () => dropLeftovers(client));
   await attempt('mark interrupted backups', () =>
-    Backup.updateMany({ status: 'running' }, interrupted()));
+    interruptAbandoned(Backup, {}, CUT_SHORT));
   await attempt('look for unfinished backups', removePartialBackups);
 }

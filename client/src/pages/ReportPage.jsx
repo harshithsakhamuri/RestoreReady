@@ -13,12 +13,12 @@ const isDone = ({ report }) => report.status !== 'running';
 const EXPLANATIONS = {
   test: {
     running: 'The backup is being restored into a temporary database and compared.',
-    interrupted: 'The app restarted before this test finished. Test the backup again.',
+    interrupted: 'The app was closed, or lost MongoDB, before this test finished. Test the backup again.',
   },
   recovery: {
     running: 'The sample shop is being replaced with the backup and compared.',
     interrupted:
-      'The app restarted before this recovery finished. The sample shop may be incomplete. Run Recover again.',
+      'The app was closed, or lost MongoDB, before this recovery finished. The sample shop may be incomplete. Run Recover again.',
   },
 };
 

@@ -11,7 +11,7 @@ const server = createApp({ getDbState }).listen(PORT, HOST, (error) => {
     process.exit(1);
   }
   console.log(`Server listening on http://${HOST}:${PORT}`);
-  // Before the API is ready, so the cleanup never meets a job that has just started.
+  // Before the API is ready, so no page sees a job as running that was cut short.
   connect({ beforeReady: () => cleanUpAfterRestart(mongoose.connection.getClient()) });
 });
 
