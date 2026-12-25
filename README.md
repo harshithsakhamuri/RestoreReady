@@ -123,7 +123,7 @@ Backups, tests and recoveries run in the background. The server answers at once,
 
 Everything is written in plain JavaScript.
 
-```
+```text
 client/src/pages        dashboard, database page, report page
 client/src/components   the parts of these pages
 client/demo             the browser demo and its stand-in for the server
@@ -162,7 +162,7 @@ The tests never touch the MongoDB in `MONGODB_URI`. They start temporary ones, o
 RestoreReady was also run on nine public sample databases from MongoDB, on a temporary server. MongoDB's own hash (`dbHash`) was used as a second opinion for every collection.
 
 | Database | Documents | Result |
-|---|---|---|
+|---|---:|---|
 | Movies (`sample_mflix`) | 67,661 | Passed |
 | Restaurants | 25,554 | Passed |
 | Shipwrecks (`sample_geospatial`) | 11,095 | Passed |
@@ -195,6 +195,14 @@ Each of these is a choice. The rule behind them: do one thing, proving a backup,
 | **One copy of the app for each MongoDB server.** A second copy would mark the jobs of the first as interrupted. | It is a tool for one person on one computer, so the lock is kept in memory. Sharing it between copies would add work and new ways to fail. |
 | **No schedule:** the app says that a test is overdue, but you start it yourself. | A schedule works only while the app is running, and an app on a personal computer often is not. A visible "Overdue" is more honest than a schedule that silently did not run. |
 | **Recover works only for the sample shop.** | Overwriting a real database by mistake would cause the very loss this app is meant to prevent. |
+
+## My contribution
+
+- **Product planning and design:** Defined the application's requirements, core functionality, recovery boundaries and safety constraints.
+- **Technical decision-making:** Selected the approaches for data integrity verification, backup storage, database operations and background job handling, considering their practical trade-offs.
+- **Development direction:** Planned implementation tasks, established expected behaviour and guided the development of the frontend, backend and supporting services.
+- **AI-assisted development:** Used Claude and Code0 for implementation, debugging and integration, reviewing their outputs against the intended system behaviour.
+- **Testing and verification:** Evaluated functionality through automated tests, randomised comparisons, API validation and checks of database safety restrictions.
 
 ## AI experience: Code0
 
