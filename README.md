@@ -4,7 +4,9 @@
 
 RestoreReady proves that a MongoDB backup works. It restores the backup into a temporary database, compares every document with what was backed up, and says in one sentence whether your data can come back.
 
-![The whole demo: a backup passes its test, a damaged copy fails with 320 missing orders, and deleted orders are recovered](docs/images/demo.gif)
+[![Watch the video: Bitsy, a little database, finds out if its backup is really safe](docs/images/video-cover.jpg)](docs/restoreready-demo.mp4)
+
+**[Watch the video](docs/restoreready-demo.mp4)** (4 minutes, with sound and subtitles) or **[download it](docs/restoreready-demo.mp4?raw=true)** (MP4, 9.7 MB)
 
 ## The problem
 
@@ -50,6 +52,8 @@ Open http://localhost:5173. The app uses the ports 5173 and 4000, so both must b
 > On the Windows 11 PC used for development, MongoDB 9.0.9 started but 8.0.15 was blocked. Other PCs may behave differently.
 
 ## Try the demo
+
+To see these steps first, [watch the video](docs/restoreready-demo.mp4) or [download it](docs/restoreready-demo.mp4?raw=true).
 
 | | Do this | You should see |
 |---|---|---|
