@@ -1,0 +1,40 @@
+/* The guide stays in view, so what has the keyboard must not end up behind it. */
+html {
+  scroll-padding-top: 7rem;
+}
+
+.demo-guide {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem max(1rem, calc((100vw - 66rem) / 2));
+  background: var(--raised);
+  border-bottom: 1px solid var(--rule);
+}
+
+.demo-guide p {
+  margin: 0;
+}
+
+.demo-guide button {
+  flex: none;
+  margin: 0;
+}
+
+.demo-step {
+  color: var(--late);
+  font-weight: 600;
+  margin-right: 0.35rem;
+}
+
+.demo-note {
+  max-width: 68rem;
+  margin: 0.75rem auto 0;
+  padding: 0 1rem;
+  color: var(--quiet);
+  font-size: 0.9rem;
+}

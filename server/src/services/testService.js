@@ -6,17 +6,12 @@ import { Report } from '../models/Report.js';
 import { dropTempDb, getTempDb, tempNameFor } from '../safety/guard.js';
 import { readFingerprints, verifyFiles } from './backupFiles.js';
 import { fingerprintDatabase } from './backupService.js';
-import { compareFingerprints } from './compareService.js';
 import { calculateStatus } from './calculateStatus.js';
+import { check, checkAge, checkCoverage, checkRestoreTime, compareRecords } from './checks.js';
 import { buildIndexes, compareIndexes, readAllIndexes } from './indexService.js';
 import { startJob } from './jobs.js';
 import { restoreDocuments } from './restoreService.js';
-import { buildVerdict, duration, quantity } from './verdict.js';
-
-const MAX_EXAMPLES = 20;
-const HOUR = 60 * 60 * 1000;
-
-const check = (name, passed, message) => ({ name, passed, message });
+import { buildVerdict } from './verdict.js';
 
 async function findBackup(backupId) {
   const backup = mongoose.isObjectIdOrHexString(backupId) ? await Backup.findById(backupId) : null;
@@ -43,47 +38,6 @@ function assertComplete({ status }) {
   throw new AppError(409, 'BACKUP_NOT_COMPLETE', message);
 }
 
-function compareCollection(name, expected = [], restored = []) {
-  const { missing, extra, changed } = compareFingerprints(expected, restored);
-  const first = (ids) => ids.slice(0, MAX_EXAMPLES);
-  return {
-    name,
-    expected: expected.length,
-    restored: restored.length,
-    missing: missing.length,
-    extra: extra.length,
-    changed: changed.length,
-    examples: { missing: first(missing), extra: first(extra), changed: first(changed) },
-  };
-}
-
-// Returns the counts per collection and the records check.
-function compareRecords(expected, restored, unreadableLines) {
-  const names = [...new Set([...expected.keys(), ...restored.keys()])].sort();
-  const collections = names.map((name) =>
-    compareCollection(name, expected.get(name), restored.get(name)));
-  const total = (kind) => collections.reduce((sum, row) => sum + row[kind], 0);
-  const [missing, extra, changed] = ['missing', 'extra', 'changed'].map(total);
-
-  // The counts cannot show these: an empty collection has no documents to miss.
-  const problems = [];
-  const notRestored = names.filter((name) => !restored.has(name));
-  const notExpected = names.filter((name) => !expected.has(name));
-  if (notRestored.length > 0) problems.push(`Collections not restored: ${notRestored.join(', ')}.`);
-  if (notExpected.length > 0) problems.push(`Collections not expected: ${notExpected.join(', ')}.`);
-  if (unreadableLines > 0) {
-    problems.push(`${quantity(unreadableLines, 'line')} of the backup file could not be restored.`);
-  }
-
-  const counts = `${[
-    `${missing.toLocaleString('en-US')} missing`,
-    `${extra.toLocaleString('en-US')} extra`,
-    `${changed.toLocaleString('en-US')} changed`,
-  ].join(', ')}.`;
-  const passed = missing + extra + changed === 0 && problems.length === 0;
-  return { collections, records: check('records', passed, [counts, ...problems].join(' ')) };
-}
-
 export async function checkRecords(backupId, tempDb, unreadableLines) {
   let expected;
   try {
@@ -106,36 +60,6 @@ export async function checkIndexes(backup, tempDb, indexes, failures) {
   }
   const passed = problems.size === 0;
   return check('indexes', passed, passed ? 'All indexes match.' : [...problems].join(' '));
-}
-
-function checkCoverage({ skipped }) {
-  if (skipped.length === 0) return check('coverage', true, 'No collections were skipped.');
-  const list = skipped.map(({ name, reason }) => `${name}: ${reason}`).join(' ');
-  return check('coverage', false, `${quantity(skipped.length, 'collection')} not backed up. ${list}`);
-}
-
-const limitText = (passed, limit, unit) =>
-  `${passed ? 'within' : 'over'} the limit of ${quantity(limit, unit, 3)}.`;
-
-function checkAge(report, backup, { maxBackupAgeHours }) {
-  const hours = (report.startedAt - backup.startedAt) / HOUR;
-  if (hours < 0) {
-    return check(
-      'backup age',
-      false,
-      'The backup is dated after the start of this test, so its age is unknown. ' +
-        "Check this computer's clock, then make a new backup.",
-    );
-  }
-  const passed = hours <= maxBackupAgeHours;
-  const limit = limitText(passed, maxBackupAgeHours, 'hour');
-  return check('backup age', passed, `The backup was ${duration(hours, 'hour', 1)} old, ${limit}`);
-}
-
-function checkRestoreTime(seconds, { maxRestoreSeconds }) {
-  const passed = seconds <= maxRestoreSeconds;
-  const limit = limitText(passed, maxRestoreSeconds, 'second');
-  return check('restore time', passed, `Restoring took ${quantity(seconds, 'second', 3)}, ${limit}`);
 }
 
 // Returns false if it is worth trying again when MongoDB is back.

@@ -4,6 +4,14 @@
 
 RestoreReady proves that a MongoDB backup works. It restores the backup into a temporary database, compares every document with what was backed up, and says in one sentence whether your data can come back.
 
+## Try it in the browser
+
+**[Open the live demo](https://harshithsakhamuri.github.io/RestoreReady/)**: nothing to install, about 2 minutes. A bar at the top says which button comes next.
+
+These are the app's real pages, with a small stand-in for the server that keeps made-up data in the memory of the browser tab. The comparison, the checks and the verdict are the server's own code, so the 320 missing orders are really found, not just displayed. There is no MongoDB behind it: it shows how the app works, and the [tests](#run-the-tests) show that it works with MongoDB. A reload starts again.
+
+To run the demo on your own computer: `npm install`, then `npm run demo`, then open http://localhost:5174.
+
 ## Watch the video
 
 https://github.com/user-attachments/assets/2cd54689-6be9-4565-afcc-06fbd98569d0
@@ -53,9 +61,9 @@ Open http://localhost:5173. The app uses the ports 5173 and 4000, so both must b
 >
 > On the Windows 11 PC used for development, MongoDB 9.0.9 started but 8.0.15 was blocked. Other PCs may behave differently.
 
-## Try the demo
+## Try it with MongoDB
 
-To see it first, [watch the video](#watch-the-video) or [download it](docs/restoreready-demo.mp4?raw=true).
+The same story as in the [live demo](#try-it-in-the-browser), with real backup files and a real MongoDB. To see it first, [watch the video](#watch-the-video) or [download it](docs/restoreready-demo.mp4?raw=true).
 
 | | Do this | You should see |
 |---|---|---|
@@ -118,6 +126,7 @@ Everything is written in plain JavaScript.
 ```
 client/src/pages        dashboard, database page, report page
 client/src/components   the parts of these pages
+client/demo             the browser demo and its stand-in for the server
 server/src/routes       the API
 server/src/services     back up, restore, compare, verdict, status
 server/src/safety       the rules about what may be changed
@@ -142,7 +151,7 @@ There is no login, so the server listens only on your own computer and refuses r
 npm test
 ```
 
-This runs 220 server tests and 51 page tests. One of them plays the whole demo: back up, test, delete, recover, and find exactly 320 missing orders.
+This runs 220 server tests and 56 page tests, 5 of them for the browser demo. One of them plays the whole demo: back up, test, delete, recover, and find exactly 320 missing orders.
 
 The tests never touch the MongoDB in `MONGODB_URI`. They start temporary ones, or use the server in `TEST_MONGODB_URI` if you set it. They refuse to run on a server that holds the app's records.
 
@@ -173,14 +182,19 @@ It was also run three times on a generated shop of about 65,000 documents while 
 
 ## Limitations
 
-- **Small databases only:** up to 200,000 documents or 500 MB.
-- **Not a snapshot:** the backup reads documents one after another. If the database changes meanwhile, every saved document is real, but two related ones can come from different moments, such as both sides of a money transfer. A test still passes, because it compares the restored data with the backup, not with the live database. Back up in a quiet moment if that matters.
-- **Some collections are left out:** views, time-series, capped and validated collections, and others with special options. They are listed by name, and the test then fails.
-- **Restore times differ:** the measured time is only true for the computer that runs the test.
-- **Backups stay on the same computer.** Copy the folder `.data/backups` to another place to survive a broken disk.
-- **A few unusual documents fail although the backup is fine,** because JSON cannot hold them exactly. Examples are number-like field names in an unusual order, fields that look like MongoDB's own JSON format, and NaN values with unusual hidden bits.
-- **One copy of the app for each MongoDB server.** A second copy would mark the jobs of the first as interrupted.
-- **No schedule:** the app says that a test is overdue, but you start it yourself.
+Each of these is a choice. The rule behind them: do one thing, proving a backup, and never say "passed" without proof.
+
+| Limitation | Why it is like this |
+|---|---|
+| **Small databases only:** up to 200,000 documents or 500 MB. | The fingerprints of every document are held in memory to compare them. A fixed limit gives a clear message instead of a computer that runs out of memory. Larger databases would need a comparison in sorted parts. |
+| **Not a snapshot:** documents are read one after another. If the database changes meanwhile, two related documents can come from different moments, such as both sides of a money transfer. The test still passes, because it compares with the backup, not with the live database. | A true snapshot needs a MongoDB replica set, and many small installations are a single server. This way the app works with both. Back up in a quiet moment if it matters. |
+| **Some collections are left out:** views, time-series, capped and validated collections, and others with special options. | Each kind needs its own way to be restored exactly. Until that exists, the app lists them by name and fails the test, because a silent gap would be worse. |
+| **Restore times differ** between computers. | The time is measured, not estimated, so it is true for the computer that ran the test. Run the test where you would really restore. |
+| **Backups stay on the same computer.** | Sending them away would need cloud accounts and stored passwords, a large risk for an app without a login. Copy the folder `.data/backups` to another place to survive a broken disk. |
+| **A few unusual documents fail although the backup is fine.** Examples: number-like field names in an unusual order, fields that look like MongoDB's own JSON format, and NaN values with unusual hidden bits. | Backups are stored as JSON, which people can read but which cannot hold these exactly. The comparison stays strict on purpose: a false alarm costs a few minutes, a false pass can cost the data. |
+| **One copy of the app for each MongoDB server.** A second copy would mark the jobs of the first as interrupted. | It is a tool for one person on one computer, so the lock is kept in memory. Sharing it between copies would add work and new ways to fail. |
+| **No schedule:** the app says that a test is overdue, but you start it yourself. | A schedule works only while the app is running, and an app on a personal computer often is not. A visible "Overdue" is more honest than a schedule that silently did not run. |
+| **Recover works only for the sample shop.** | Overwriting a real database by mistake would cause the very loss this app is meant to prevent. |
 
 ## AI experience: Code0
 
