@@ -144,11 +144,24 @@ The tests never touch the MongoDB in `MONGODB_URI`. They start temporary ones, o
 
 ### Tried on public data
 
-RestoreReady was also run on MongoDB's public sample movie data, `sample_mflix`: 67,661 documents, 129 MB, with a text index and a map index.
+RestoreReady was also run on nine public sample databases from MongoDB, on a temporary server. MongoDB's own hash (`dbHash`) was used as a second opinion for every collection.
 
-- All six checks passed, and the restore took 7.7 seconds on the development PC.
-- MongoDB's own hash (`dbHash`) was the same for every collection in the original and in the restored copy. The original did not change.
-- Changes made to a restored copy on purpose were all found: a year stored as a different number type, one space added to a name, one deleted document and one added document.
+| Database | Documents | Result |
+|---|---|---|
+| Movies (`sample_mflix`) | 67,661 | Passed |
+| Restaurants | 25,554 | Passed |
+| Shipwrecks (`sample_geospatial`) | 11,095 | Passed |
+| Weather | 10,000 | Passed |
+| Airbnb listings | 5,555 | Passed |
+| Store sales (`sample_supplies`) | 5,000 | Passed |
+| Bank customers (`sample_analytics`) | 3,992 | Passed |
+| Planets (`sample_guides`) | 8 | Passed |
+| Training data (`sample_training`) | 296,502 | Refused: over the limit of 200,000 |
+| The same without its largest collection | 196,502 | Failed: 83 changed documents, a false alarm |
+
+- In the eight that passed, every collection had the same hash in the original and in the restored copy.
+- The false alarm comes from the value NaN ("not a number"). It can be stored with different hidden bits, and JSON does not keep them. The restored values are still NaN, but no longer the same bytes. The hash differed for that collection too.
+- Documents changed on purpose in the restored copies were all found, at least one for each database. The originals never changed.
 
 It was also run three times on a generated shop of about 65,000 documents while another program made thousands of changes. Every backup and test finished and passed, the other program had no errors, and its speed stayed about the same.
 
@@ -159,7 +172,7 @@ It was also run three times on a generated shop of about 65,000 documents while 
 - **Some collections are left out:** views, time-series, capped and validated collections, and others with special options. They are listed by name, and the test then fails.
 - **Restore times differ:** the measured time is only true for the computer that runs the test.
 - **Backups stay on the same computer.** Copy the folder `.data/backups` to another place to survive a broken disk.
-- **A few unusual documents fail although the backup is fine,** because JSON cannot hold them exactly. Examples are number-like field names in an unusual order and fields that look like MongoDB's own JSON format.
+- **A few unusual documents fail although the backup is fine,** because JSON cannot hold them exactly. Examples are number-like field names in an unusual order, fields that look like MongoDB's own JSON format, and NaN values with unusual hidden bits.
 - **One copy of the app for each MongoDB server.** A second copy would mark the jobs of the first as interrupted.
 - **No schedule:** the app says that a test is overdue, but you start it yourself.
 
