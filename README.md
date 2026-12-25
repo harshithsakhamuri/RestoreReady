@@ -150,10 +150,12 @@ RestoreReady was also run on MongoDB's public sample movie data, `sample_mflix`:
 - MongoDB's own hash (`dbHash`) was the same for every collection in the original and in the restored copy. The original did not change.
 - Changes made to a restored copy on purpose were all found: a year stored as a different number type, one space added to a name, one deleted document and one added document.
 
+It was also run three times on a generated shop of about 65,000 documents while another program made thousands of changes. Every backup and test finished and passed, the other program had no errors, and its speed stayed about the same.
+
 ## Limitations
 
 - **Small databases only:** up to 200,000 documents or 500 MB.
-- **Not a snapshot:** a document that changes during a backup can be saved in its old or its new state.
+- **Not a snapshot:** the backup reads documents one after another. If the database changes meanwhile, every saved document is real, but two related ones can come from different moments, such as both sides of a money transfer. A test still passes, because it compares the restored data with the backup, not with the live database. Back up in a quiet moment if that matters.
 - **Some collections are left out:** views, time-series, capped and validated collections, and others with special options. They are listed by name, and the test then fails.
 - **Restore times differ:** the measured time is only true for the computer that runs the test.
 - **Backups stay on the same computer.** Copy the folder `.data/backups` to another place to survive a broken disk.
