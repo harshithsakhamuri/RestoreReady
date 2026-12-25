@@ -4,9 +4,11 @@
 
 RestoreReady proves that a MongoDB backup works. It restores the backup into a temporary database, compares every document with what was backed up, and says in one sentence whether your data can come back.
 
-[![Watch the video: Bitsy, a little database, finds out if its backup is really safe](docs/images/video-cover.jpg)](docs/restoreready-demo.mp4)
+## Watch the video
 
-**[Watch the video](docs/restoreready-demo.mp4)** (4 minutes, with sound and subtitles) or **[download it](docs/restoreready-demo.mp4?raw=true)** (MP4, 9.7 MB)
+https://github.com/user-attachments/assets/2cd54689-6be9-4565-afcc-06fbd98569d0
+
+Bitsy, a little database, shows the problem and the whole app in 4 minutes, with sound and subtitles. If the player does not appear, **[download the video](docs/restoreready-demo.mp4?raw=true)** (MP4, 9.7 MB).
 
 ## The problem
 
@@ -53,7 +55,7 @@ Open http://localhost:5173. The app uses the ports 5173 and 4000, so both must b
 
 ## Try the demo
 
-To see these steps first, [watch the video](docs/restoreready-demo.mp4) or [download it](docs/restoreready-demo.mp4?raw=true).
+To see it first, [watch the video](#watch-the-video) or [download it](docs/restoreready-demo.mp4?raw=true).
 
 | | Do this | You should see |
 |---|---|---|
