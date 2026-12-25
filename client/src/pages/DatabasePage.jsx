@@ -264,44 +264,46 @@ export default function DatabasePage() {
       <p>
         <Link to="/">All databases</Link>
       </p>
-      <h1>{database.name}</h1>
-      <StatusBadge status={database.status} />
-      <p className="quiet">
-        Database {database.databaseName}, owned by {database.owner}
-      </p>
-      <p>
-        Targets: backup no older than {plural(database.maxBackupAgeHours, 'hour')}, restore within{' '}
-        {plural(database.maxRestoreSeconds, 'second')}, tested every{' '}
-        {plural(database.testEveryDays, 'day')}.
-      </p>
+      <div className="hero">
+        <h1>{database.name}</h1>
+        <StatusBadge status={database.status} />
+        <p className="quiet">
+          Database {database.databaseName}, owned by {database.owner}
+        </p>
+        <p>
+          Targets: backup no older than {plural(database.maxBackupAgeHours, 'hour')}, restore within{' '}
+          {plural(database.maxRestoreSeconds, 'second')}, tested every{' '}
+          {plural(database.testEveryDays, 'day')}.
+        </p>
 
-      <div className="actions">
-        <button type="button" disabled={disabled} onClick={backUp}>
-          Back up now
-        </button>
-        {isSample && (
-          <button type="button" className="danger" disabled={disabled} onClick={deleteOrders}>
-            Delete live orders
+        <div className="actions">
+          <button type="button" disabled={disabled} onClick={backUp}>
+            Back up now
           </button>
+          {isSample && (
+            <button type="button" className="danger" disabled={disabled} onClick={deleteOrders}>
+              Delete live orders
+            </button>
+          )}
+          <button type="button" ref={editButton} disabled={disabled} onClick={() => setEditing(true)}>
+            Edit targets
+          </button>
+          <button type="button" className="danger" disabled={disabled} onClick={remove}>
+            Remove entry
+          </button>
+        </div>
+        {editing && (
+          <TargetForm
+            database={database}
+            disabled={disabled}
+            onSave={saveTargets}
+            onCancel={() => {
+              setEditing(false);
+              editButton.current.focus();
+            }}
+          />
         )}
-        <button type="button" ref={editButton} disabled={disabled} onClick={() => setEditing(true)}>
-          Edit targets
-        </button>
-        <button type="button" className="danger" disabled={disabled} onClick={remove}>
-          Remove entry
-        </button>
       </div>
-      {editing && (
-        <TargetForm
-          database={database}
-          disabled={disabled}
-          onSave={saveTargets}
-          onCancel={() => {
-            setEditing(false);
-            editButton.current.focus();
-          }}
-        />
-      )}
 
       <p role="status" className="notice">
         {jobText}

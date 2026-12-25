@@ -14,7 +14,7 @@ Flow: register a database > back it up > restore it into a temporary database > 
 Demo: a sample shop with 50,000 orders passes its test. The live orders are deleted and Recover brings them back. Then a damaged copy is tested and the app reports exactly 320 missing orders.
 
 **Goals:** small, finished, tested, and explainable by its author.
-**Out of scope:** login, alerts, cloud storage, other database types, very large databases, dark mode, deployment. Scheduled tests only if the author says there is time.
+**Out of scope:** login, alerts, cloud storage, other database types, very large databases, a choice of themes, deployment. Scheduled tests only if the author says there is time.
 **It has failed if** it ever reports a pass for changed data, or changes any database other than the sample shop, its own records and its own temporary databases.
 
 ## 2. Approaches considered
@@ -132,7 +132,7 @@ Data models: `Database`, `Backup`, `Report` (`kind` is `test` or `recovery`).
 
 1. **Dashboard**: riskiest databases first.
 2. **Database page**: actions and history.
-3. **Report page**: one large verdict, the six checks, then details.
+3. **Report page**: one large verdict, how many documents match, the four steps of the proof, the six checks, then details.
 
 ```
   Recoverable in 14 seconds.
@@ -145,7 +145,11 @@ Data models: `Database`, `Backup`, `Report` (`kind` is `test` or `recovery`).
 
 Other verdicts: "320 orders are missing"; "All data recovered, but too slowly" (still marked failed); "Nothing to prove".
 
-It should feel like a calm inspection certificate, not a generic admin dashboard: warm off-white, dark ink, deep green for proven, brick red for failed, serif verdicts. Include loading, empty and error states, keyboard use, status that does not rely on colour, and a layout that works at 375px.
+Coloured tiles on black: blue holds the subject of a page, red a failure. System fonts only, so nothing is loaded from the internet.
+
+The report page shows the proof as four connected steps: backup file, temporary database (or sample shop), comparison, verdict. While a job runs, the steps have no results. A ribbon shows how many documents came back the same. Neither may show a match that was not proven.
+
+Include loading, empty and error states, keyboard use, status that does not rely on colour, no movement if the user prefers reduced motion, and a layout that works at 360px.
 
 ## 8. Tests
 
@@ -154,7 +158,7 @@ It should feel like a calm inspection certificate, not a generic admin dashboard
 - Test restores: live data never changes, temporary databases are removed even after an error, 409 on a second operation.
 - Whole story: back up, test, delete, recover, all orders back; damaged copy reports exactly 320 missing.
 - Local MongoDB failure gives the friendly advice.
-- Client: a few tests for the verdict, statuses and errors, plus browser checks at desktop and 375px.
+- Client: a few tests for the verdict, statuses and errors, plus browser checks at desktop and 360px.
 - Tests use their own databases and never the real sample or app database.
 
 ## 9. Work and progress weights

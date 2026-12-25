@@ -1,19 +1,20 @@
-/* An inspection certificate: paper, ink, ruled lines, and two inks for the result. */
+/* Coloured tiles on black. Blue holds the subject of a page, red a failure. */
 :root {
-  --paper: #f8f4ea;
-  --sheet: #fffcf4;
-  --ink: #1f2421;
-  --quiet: #555b55;
-  --rule: #cfc7b2;
-  --proven: #1f5c3f;
-  --failed: #9c3d2a;
-  --late: #75510a;
-  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
-  color-scheme: light;
-  background: var(--paper);
+  --ground: #000;
+  --tile: #16161a;
+  --raised: #24242b;
+  --ink: #fff;
+  --quiet: #b9b9c4;
+  --rule: #34343d;
+  --proven: #a9f3c8;
+  --failed: #ffab9e;
+  --late: #ffd789;
+  --round: 1.25rem;
+  color-scheme: dark;
+  background: var(--ground);
   color: var(--ink);
-  font-family: Seravek, 'Gill Sans Nova', 'Segoe UI', system-ui, sans-serif;
-  line-height: 1.55;
+  font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  line-height: 1.5;
   /* Long database names break instead of widening the page. */
   overflow-wrap: anywhere;
 }
@@ -30,16 +31,15 @@ body {
 
 header,
 main {
-  max-width: 46rem;
+  max-width: 68rem;
   margin: 0 auto;
   padding: 0 1rem;
 }
 
 header {
-  padding-block: 0.9rem;
-  border-bottom: 3px double var(--ink);
-  font-family: var(--serif);
-  font-size: 1.25rem;
+  padding-block: 1.25rem 0;
+  font-size: 1.15rem;
+  font-weight: 600;
 }
 
 header a {
@@ -47,7 +47,7 @@ header a {
 }
 
 main {
-  padding-block: 2rem 4rem;
+  padding-block: 1.25rem 4rem;
 }
 
 /* These get the keyboard from our code, not from Tab, so they need no ring. */
@@ -58,30 +58,26 @@ main {
 h1,
 h2,
 h3 {
-  font-family: var(--serif);
-  font-weight: normal;
-  line-height: 1.2;
-  margin: 0 0 0.4rem;
+  font-weight: 600;
+  line-height: 1.15;
+  margin: 0 0 0.5rem;
 }
 
 h1 {
-  font-size: clamp(1.75rem, 6vw, 2.5rem);
+  font-size: clamp(1.8rem, 5vw, 2.75rem);
+  text-wrap: balance;
 }
 
 h2 {
-  font-size: 1.5rem;
+  font-size: 1.25rem;
 }
 
 h3 {
-  font-size: 1.2rem;
+  font-size: 1.05rem;
 }
 
 p {
   margin: 0.4rem 0;
-}
-
-section {
-  margin-top: 2.5rem;
 }
 
 a {
@@ -89,23 +85,80 @@ a {
   text-underline-offset: 0.2em;
 }
 
-.quiet,
-.lead {
+.quiet {
   color: var(--quiet);
 }
 
-.empty {
-  border-block: 1px solid var(--rule);
-  padding-block: 1.25rem;
-  font-family: var(--serif);
-  font-size: 1.2rem;
+/* Tiles */
+section,
+.tile,
+.hero,
+.certificate,
+main > .ledger,
+main > .empty,
+main > dl {
+  border-radius: var(--round);
+  padding: 1.25rem;
+  background: var(--tile);
+}
+
+section,
+main > .ledger,
+main > .empty,
+main > dl,
+.tiles {
+  margin: 0.75rem 0 0;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.tiles > * {
+  margin: 0;
+  height: 100%;
+}
+
+@media (min-width: 60rem) {
+  .tiles > .wide {
+    grid-column: span 2;
+  }
+}
+
+.hero,
+.certificate {
+  background: radial-gradient(ellipse at 50% 65%, #04061d 25%, #2434d8 95%);
+}
+
+.certificate.failed {
+  background: radial-gradient(ellipse at 50% 65%, #1d0503 25%, #b32817 95%);
+}
+
+.certificate.open {
+  background: var(--tile);
+}
+
+.late-tile {
+  background: linear-gradient(180deg, #a32c62, #4b0d2b);
+}
+
+.good-tile {
+  background: linear-gradient(180deg, #137157, #062f24);
+}
+
+.figure {
+  margin: 0;
+  font-size: 2.25rem;
+  line-height: 1.15;
 }
 
 .ledger {
   list-style: none;
-  margin: 1rem 0;
+  margin: 0;
   padding: 0;
-  border-top: 1px solid var(--ink);
 }
 
 .ledger > li {
@@ -115,7 +168,15 @@ a {
   align-items: center;
   gap: 0.5rem 1rem;
   padding-block: 0.9rem;
-  border-bottom: 1px solid var(--rule);
+  border-top: 1px solid var(--rule);
+}
+
+.ledger > li:first-child {
+  border-top: 0;
+}
+
+main > .ledger {
+  padding-block: 0.35rem;
 }
 
 .ledger > li > div {
@@ -133,8 +194,8 @@ a {
 .badge {
   display: inline-block;
   border: 1.5px solid currentColor;
-  border-radius: 2px;
-  padding: 0.1rem 0.6rem;
+  border-radius: 99px;
+  padding: 0.1rem 0.75rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -151,51 +212,244 @@ a {
   color: var(--late);
 }
 
-.verdict-link {
-  font-family: var(--serif);
-  font-size: 1.1rem;
-}
-
-/* The certificate: a double rule in the ink of the result. */
+.hero .quiet,
 .certificate {
-  background: var(--sheet);
-  border: 6px double var(--ink);
-  padding: clamp(1.25rem, 5vw, 2.5rem);
-}
-
-.certificate.passed {
-  border-color: var(--proven);
-}
-
-.certificate.failed {
-  border-color: var(--failed);
-}
-
-.certificate p {
   color: var(--ink);
 }
 
-.certificate h1 {
-  text-wrap: balance;
+.verdict-link {
+  font-weight: 600;
+}
+
+/* The report. The picture is moved above the checks, next to the headline it explains. */
+.certificate {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.certificate > * {
+  margin: 0;
+}
+
+.flow,
+.steps {
+  order: 1;
+}
+
+.checks {
+  order: 2;
+}
+
+.dot-number {
+  display: block;
+  height: clamp(2.5rem, 9vw, 4rem);
+  max-width: 100%;
+  fill: currentColor;
+}
+
+.ribbon {
+  display: block;
+  width: 100%;
+  height: 8rem;
+  margin-top: 0.75rem;
+}
+
+.band-0 {
+  fill: url(#band);
+  background: #dfe3ff;
+}
+
+.band-1 {
+  fill: #ffb27a;
+  background: #ffb27a;
+}
+
+.band-2 {
+  fill: #b8bcff;
+  background: #b8bcff;
+}
+
+.band-3 {
+  fill: #8de0c4;
+  background: #8de0c4;
+}
+
+/* Documents that did not come back. */
+.lost {
+  fill: none;
+  stroke: var(--failed);
+  stroke-width: 4;
+  stroke-dasharray: 8 7;
+  vector-effect: non-scaling-stroke;
+}
+
+.ends,
+.flow ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+}
+
+.ends strong {
+  color: var(--failed);
+}
+
+.flow ul {
+  justify-content: flex-start;
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-right: 0.4rem;
+  border-radius: 3px;
+}
+
+/* Connected steps: a line between two tiles, with a dot that travels along it. */
+.steps {
+  --gap: 2.75rem;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gap);
+  list-style: none;
+  padding: 0;
+}
+
+.steps li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  border-radius: 1rem;
+  padding: 1rem;
+  background: linear-gradient(180deg, #5f7000, #323b00);
+}
+
+.steps li:nth-child(2) {
+  background: linear-gradient(180deg, #137157, #062f24);
+}
+
+.steps li:nth-child(3) {
+  background: linear-gradient(180deg, #6a45b8, #2c1b55);
+}
+
+.steps li:nth-child(4) {
+  background: linear-gradient(180deg, #2458c9, #0d2560);
+}
+
+.steps li.broken {
+  background: linear-gradient(180deg, #b32817, #5a0f07);
+  box-shadow: 0 0 0 2px var(--failed);
+}
+
+.steps.running li {
+  background: var(--raised);
+}
+
+.steps strong {
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+
+.steps small {
+  font-size: 0.9rem;
+}
+
+.steps li + li::before,
+.steps li + li::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 100%;
+}
+
+.steps li + li::before {
+  width: var(--gap);
+  border-top: 2px dashed #ffffffb0;
+}
+
+.steps li + li::after {
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-top: calc(-0.3rem + 1px);
+  border-radius: 50%;
+  background: #fff;
+  animation: travel 1.8s linear infinite;
+}
+
+@keyframes travel {
+  from {
+    transform: translateX(calc(0.6rem - var(--gap)));
+  }
+}
+
+@media (max-width: 55rem) {
+  .steps {
+    --gap: 1.75rem;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .steps li + li::before,
+  .steps li + li::after {
+    top: auto;
+    bottom: 100%;
+    right: auto;
+    left: 2rem;
+  }
+
+  .steps li + li::before {
+    width: 0;
+    height: var(--gap);
+    border-top: 0;
+    border-left: 2px dashed #ffffffb0;
+  }
+
+  .steps li + li::after {
+    margin: 0 0 0 calc(-0.3rem + 1px);
+    animation-name: fall;
+  }
+}
+
+@keyframes fall {
+  from {
+    transform: translateY(calc(0.6rem - var(--gap)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .steps li + li::after {
+    animation: none;
+  }
 }
 
 .checks {
   list-style: none;
-  margin: 1.5rem 0 0;
-  padding: 0;
+  padding: 0.25rem 1.25rem;
+  border-radius: 1rem;
+  background: var(--tile);
 }
 
 .checks li {
+  position: relative;
   color: var(--ink);
   border-top: 1px solid var(--rule);
-  padding: 0.6rem 0 0.6rem 4.25rem;
+  padding: 0.65rem 0 0.65rem 4.75rem;
 }
 
-/* Hangs in the space on the left, so long messages line up. */
+.checks li:first-child {
+  border-top: 0;
+}
+
 .checks strong {
-  display: inline-block;
-  width: 4.25rem;
-  margin-left: -4.25rem;
+  position: absolute;
+  left: 0;
 }
 
 .checks .passed strong {
@@ -242,7 +496,7 @@ dd {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
-  margin-block: 0.8rem;
+  margin-block: 0.8rem 0;
 }
 
 button,
@@ -250,21 +504,21 @@ input,
 select {
   font: inherit;
   color: inherit;
-  border: 1px solid var(--ink);
-  border-radius: 2px;
+  border: 1px solid #77778a;
+  border-radius: 99px;
   min-height: 2.75rem;
   max-width: 100%;
 }
 
 button {
-  background: var(--sheet);
-  padding: 0.4rem 1rem;
+  background: var(--raised);
+  padding: 0.4rem 1.1rem;
   cursor: pointer;
 }
 
 button:hover:not(:disabled) {
   background: var(--ink);
-  color: var(--sheet);
+  color: #000;
 }
 
 button.danger {
@@ -274,32 +528,33 @@ button.danger {
 
 button.danger:hover:not(:disabled) {
   background: var(--failed);
-  color: var(--sheet);
+  color: #000;
 }
 
 button:disabled {
   color: var(--quiet);
-  border-color: var(--rule);
   border-style: dashed;
   cursor: default;
 }
 
 input,
 select {
-  background: var(--sheet);
-  padding: 0.4rem 0.6rem;
+  background: #000;
+  border-radius: 0.75rem;
+  padding: 0.4rem 0.75rem;
   width: 100%;
 }
 
 :focus-visible {
-  outline: 3px solid var(--proven);
-  outline-offset: 2px;
+  outline: 3px solid #fff;
+  outline-offset: 3px;
 }
 
 form {
   display: grid;
-  grid-template-columns: minmax(0, 24rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: 0.8rem;
+  max-width: 52rem;
   margin-top: 1rem;
 }
 
@@ -309,12 +564,15 @@ label {
   gap: 0.2rem;
 }
 
-form > button {
+form > button,
+form > .actions {
+  grid-column: 1 / -1;
   justify-self: start;
 }
 
 .notice {
   font-weight: 600;
+  margin-block: 0.75rem;
 }
 
 .notice:empty {
@@ -324,17 +582,16 @@ form > button {
 .error,
 .warning {
   border: 1px solid;
-  border-left-width: 6px;
-  padding: 0.6rem 0.9rem;
-  background: var(--sheet);
+  border-radius: 1rem;
+  padding: 0.6rem 1rem;
+  background: var(--tile);
 }
 
 .error {
   border-color: var(--failed);
-  margin-block: 1rem;
+  margin-block: 0.75rem;
 }
 
-.certificate .warning,
 .warning {
   border-color: var(--late);
 }
@@ -342,14 +599,15 @@ form > button {
 dialog {
   width: min(32rem, calc(100vw - 2rem));
   max-height: calc(100vh - 2rem);
-  background: var(--sheet);
+  background: var(--tile);
   color: var(--ink);
-  border: 6px double var(--ink);
-  padding: 1.25rem;
+  border: 1px solid #77778a;
+  border-radius: var(--round);
+  padding: 1.5rem;
 }
 
 dialog::backdrop {
-  background: rgb(31 36 33 / 0.55);
+  background: rgb(0 0 0 / 0.7);
 }
 
 .visually-hidden {

@@ -2,7 +2,9 @@ import { useCallback } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../api.js';
 import CollectionDetails from '../components/CollectionDetails.jsx';
+import DocumentFlow from '../components/DocumentFlow.jsx';
 import ErrorMessage from '../components/ErrorMessage.jsx';
+import ProofSteps from '../components/ProofSteps.jsx';
 import ReportSummary from '../components/ReportSummary.jsx';
 import { formatDate, KINDS, plural, reportTitle, reportTone } from '../format.js';
 import { usePolling } from '../usePolling.js';
@@ -76,10 +78,14 @@ export default function ReportPage() {
         <>
           <article className={`certificate ${reportTone(report)}`}>
             {report.status === 'finished' ? (
-              <ReportSummary report={report} />
+              <>
+                <ReportSummary report={report} />
+                <DocumentFlow report={report} />
+              </>
             ) : (
               <UnfinishedResult report={report} />
             )}
+            {['finished', 'running'].includes(report.status) && <ProofSteps report={report} />}
           </article>
           <Facts report={report} />
           {report.collections.length > 0 && <CollectionDetails collections={report.collections} />}

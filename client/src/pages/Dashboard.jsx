@@ -68,6 +68,18 @@ function DatabaseList({ databases }) {
   );
 }
 
+function Attention({ databases }) {
+  const count = databases.filter((database) => database.status !== 'Ready').length;
+  return (
+    <div className={`tile ${count > 0 ? 'late-tile' : 'good-tile'}`}>
+      <p className="figure">
+        {count} of {databases.length}
+      </p>
+      <p>{count === 1 ? 'needs' : 'need'} attention</p>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const { data, error, loading, reload } = usePolling(load, once);
   const action = useAction(reload);
@@ -106,8 +118,13 @@ export default function Dashboard() {
 
   return (
     <>
-      <h1>Your databases</h1>
-      <p className="lead">A backup counts only after it has been restored and compared.</p>
+      <div className="tiles">
+        <div className="hero wide">
+          <h1>Your databases</h1>
+          <p className="lead">A backup counts only after it has been restored and compared.</p>
+        </div>
+        {data?.databases.length > 0 && <Attention databases={data.databases} />}
+      </div>
       <ActionStatus action={action} disabled={disabled} />
       {error && <ErrorMessage error={error} onRetry={reload} />}
       {!data && loading && <p role="status">Loading…</p>}
@@ -119,24 +136,26 @@ export default function Dashboard() {
             <p className="empty">No databases are registered yet.</p>
           )}
 
-          <section aria-labelledby="sample-heading">
-            <h2 id="sample-heading">Sample shop</h2>
-            <p>A made-up shop with 50,000 orders, safe to break and recover.</p>
-            <button type="button" disabled={disabled} onClick={sample}>
-              {sampleExists ? 'Reset sample shop' : 'Create sample shop'}
-            </button>
-          </section>
+          <div className="tiles">
+            <section aria-labelledby="sample-heading">
+              <h2 id="sample-heading">Sample shop</h2>
+              <p>A made-up shop with 50,000 orders, safe to break and recover.</p>
+              <button type="button" disabled={disabled} onClick={sample}>
+                {sampleExists ? 'Reset sample shop' : 'Create sample shop'}
+              </button>
+            </section>
 
-          <section aria-labelledby="register-heading">
-            <h2 id="register-heading">Register a database</h2>
-            {/* A new key after each entry empties the form. */}
-            <RegisterForm
-              key={data.databases.length}
-              databaseNames={data.names}
-              disabled={disabled}
-              onRegister={register}
-            />
-          </section>
+            <section className="wide" aria-labelledby="register-heading">
+              <h2 id="register-heading">Register a database</h2>
+              {/* A new key after each entry empties the form. */}
+              <RegisterForm
+                key={data.databases.length}
+                databaseNames={data.names}
+                disabled={disabled}
+                onRegister={register}
+              />
+            </section>
+          </div>
         </>
       )}
     </>

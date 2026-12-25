@@ -136,3 +136,14 @@ test('sends the targets of a new entry as numbers', async () => {
     testEveryDays: 7,
   });
 });
+
+test('counts the databases that need attention', async () => {
+  fakeServer({
+    'GET /api/databases': {
+      databases: [database(), database({ id: 'd2', name: 'Blog', status: 'Overdue' })],
+    },
+    'GET /api/server-databases': { databases: [] },
+  });
+  show();
+  expect((await screen.findByText('1 of 2')).closest('div').textContent).toContain('needs attention');
+});
