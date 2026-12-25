@@ -142,6 +142,14 @@ The tests never touch the MongoDB in `MONGODB_URI`. They start temporary ones, o
 
 `npm run build` checks that the page can be built.
 
+### Tried on public data
+
+RestoreReady was also run on MongoDB's public sample movie data, `sample_mflix`: 67,661 documents, 129 MB, with a text index and a map index.
+
+- All six checks passed, and the restore took 7.7 seconds on the development PC.
+- MongoDB's own hash (`dbHash`) was the same for every collection in the original and in the restored copy. The original did not change.
+- Changes made to a restored copy on purpose were all found: a year stored as a different number type, one space added to a name, one deleted document and one added document.
+
 ## Limitations
 
 - **Small databases only:** up to 200,000 documents or 500 MB.
