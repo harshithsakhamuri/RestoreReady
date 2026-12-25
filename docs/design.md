@@ -1,9 +1,6 @@
 # RestoreReady: design
 
-Status: **approved 24 Dec 2026**. App code starts only after the plan is approved too.
-Due 26 Dec 2026, 3:20 PM IST, but the real limit is **10 working hours in total**. Plan 8 hours of work and keep 2 spare. Do not plan around the deadline.
-
-This repository becomes public. Never put personal details, email addresses, passwords or private links in any file.
+How RestoreReady works, the rules it keeps, and why it was built this way.
 
 ## 1. Purpose
 
@@ -13,8 +10,8 @@ Flow: register a database > back it up > restore it into a temporary database > 
 
 Demo: a sample shop with 50,000 orders passes its test. The live orders are deleted and Recover brings them back. Then a damaged copy is tested and the app reports exactly 320 missing orders.
 
-**Goals:** small, finished, tested, and explainable by its author.
-**Out of scope:** login, alerts, cloud storage, other database types, very large databases, a choice of themes, deployment. Scheduled tests only if the author says there is time.
+**Goals:** small, finished, tested and easy to explain.
+**Out of scope:** login, alerts, cloud storage, other database types, very large databases, a choice of themes, deployment, scheduled tests.
 **It has failed if** it ever reports a pass for changed data, or changes any database other than the sample shop, its own records and its own temporary databases.
 
 ## 2. Approaches considered
@@ -40,7 +37,7 @@ Demo: a sample shop with 50,000 orders passes its test. The live orders are dele
 - `npm run dev` starts client and server together. It does not auto-restart the server on file changes, because in automatic mode a restart could clash with MongoDB's lock on the data folder. `npm run dev:watch` is the same but restarts the server after code changes; use it only when `MONGODB_URI` is set.
 - **Smart App Control:** this Windows feature can block `mongod.exe` because it is unsigned. It blocked 8.0.15 on the development PC but allowed 9.0.9. Node reports only `spawn UNKNOWN`. When local MongoDB cannot start, the web server must still run. The terminal shows, and every API route returns as 503 `DATABASE_UNAVAILABLE`, plain advice: Windows may have blocked MongoDB; set `MONGODB_URI` in `.env` to a MongoDB you can reach, then restart. Never show the raw error to the user.
 - Automatic MongoDB 9.0.9 started once on the development PC (Windows 11, Smart App Control on). Do not promise it works on every Windows PC.
-- Development uses MongoDB 9.0 inside WSL2 (Ubuntu 26.04) through `MONGODB_URI`. MongoDB 9.0 officially supports Ubuntu 26.04; 8.0 does not. Mongoose 9.13's driver (7.9) is fully compatible with it. If WSL2 does not work within 30 minutes, use a free MongoDB Atlas cluster.
+- Developed against MongoDB 9.0 inside WSL2 (Ubuntu 26.04) through `MONGODB_URI`.
 
 ## 4. Safety rules
 
@@ -123,7 +120,7 @@ Errors always look like `{ error: { code, message } }`, with messages users can 
 | POST /api/backups/:id/tests | Start a test restore (202, report ID) |
 | POST /api/backups/:id/recover | Start Recover (202, report ID) |
 | POST /api/backups/:id/damaged-copy | Sample only |
-| GET /api/reports/:id | Checkpoint B. 400 invalid ID, 404 not found |
+| GET /api/reports/:id | One report. 400 invalid ID, 404 not found |
 | POST /api/sample, DELETE /api/sample/orders | Create the sample, or reset it (409 unless `reset: true` is sent); delete live orders |
 
 Data models: `Database`, `Backup`, `Report` (`kind` is `test` or `recovery`).
@@ -160,25 +157,3 @@ Include loading, empty and error states, keyboard use, status that does not rely
 - Local MongoDB failure gives the friendly advice.
 - Client: a few tests for the verdict, statuses and errors, plus browser checks at desktop and 360px.
 - Tests use their own databases and never the real sample or app database.
-
-## 9. Work and progress weights
-
-Approved plan 10. Project setup 5. Task 1 skeleton 8. Task 2 guard and fingerprints 7. Task 3 backup and restore 10. **Checkpoint A** compareService 5. Task 4 test restores 12. **Checkpoint D** status function 3 (right after Task 4). Task 5 API and sample shop 12. **Checkpoint B** GET report 3. Task 6 dashboard and database page 10. **Checkpoint C** ReportSummary 5. Task 7 review, demo, README 10. Total 100.
-
-Count only finished and tested parts. The checkpoints are built with Code0, against tests written beforehand.
-
-- **A** `compareService.js`: `compareFingerprints(expected, restored)` takes arrays of `{ id, fingerprint }`, returns `{ missing, extra, changed, passed }`, throws on duplicate IDs.
-- **D** `calculateStatus`: the status rules in section 5, as a function without database access.
-- **B** `GET /api/reports/:id`.
-- **C** `ReportSummary` component, from sample passed and failed reports given as JSON.
-
-## 10. README and submission
-
-- Submit a **public** GitHub link plus demonstration links. The repository starts private (Code0 needs a Git remote to index it) and goes public before submitting. First check the **full git history** and screenshots for passwords, tokens and personal details.
-- Demonstration: screenshots in the README and a 2-3 minute video (unlisted YouTube link).
-- README: problem, features, technologies, architecture diagram, setup, run and test steps, demo steps, screenshots, limitations, AI experience.
-- Explain the Smart App Control block in simple words, with `MONGODB_URI` as the solution, and say automatic MongoDB worked on one Windows PC but may be blocked on others.
-- Limitations: small MongoDB databases only; data changing during a backup; restore times vary by computer; backups are stored on the same machine; one copy of the app per MongoDB server; documents with number-like field names out of order are reported as changed because JSON cannot keep that order.
-- Document 3-5 Code0 activities: how it helped, what was checked independently, the outcome. Fill this only from CODE0_LOG.md. Never invent activity, results or timings.
-
-**Done means:** all tests pass with output shown, a fresh clone runs with `npm install` and `npm run dev`, the full demo works in a browser, no temporary databases remain, and only the sample database was ever changed.
