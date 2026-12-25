@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
-import { APP_DB } from '../src/config.js';
+import { APP_DB, LOCAL_MONGO_VERSION } from '../src/config.js';
 
 // "host:port" for each server in a connection string, with the spellings of this computer unified.
 function servers(uri) {
@@ -35,7 +35,8 @@ export async function startTestDb() {
   let memory = null;
   if (!testUri) {
     try {
-      memory = await MongoMemoryServer.create();
+      // The version the app starts by itself, so it is downloaded only once.
+      memory = await MongoMemoryServer.create({ binary: { version: LOCAL_MONGO_VERSION } });
     } catch {
       throw new Error('No temporary MongoDB could start. Set TEST_MONGODB_URI to a test server.');
     }
