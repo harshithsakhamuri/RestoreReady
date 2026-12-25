@@ -14,7 +14,7 @@ To run the demo on your own computer: `npm install`, then `npm run demo`, then o
 
 ## Watch the video
 
-https://github.com/user-attachments/assets/2cd54689-6be9-4565-afcc-06fbd98569d0
+https://github.com/user-attachments/assets/7385d902-f7b5-41e9-831d-030738a332a0
 
 Bitsy, a little database, shows the problem and the whole app in 4 minutes, with sound and subtitles. If the player does not appear, **[download the video](docs/restoreready-demo.mp4?raw=true)** (MP4, 9.7 MB).
 
@@ -218,4 +218,4 @@ Five tasks were done with Code0, an AI assistant for VS Code. Each one started w
 
 All five worked on the first try, and nothing in them was changed by hand. Code0 also said clearly when it had not run every test.
 
-[CODE0_LOG.md](CODE0_LOG.md) has the full record: what was asked, what Code0 answered, who checked it and how. The screenshots are in [docs/code0](docs/code0).
+[CODE0_LOG.pdf](CODE0_LOG.pdf) has the full record: each task, what Code0 did, how it was checked, and the screenshots.
